@@ -6,6 +6,7 @@ import Login from './views/auth/Login.vue'
 
 // Main views
 import ThongKe from './views/tongKet/ThongKe.vue'
+import TongQuan from './views/tongKet/TongQuan.vue'
 import HoaDon from './views/hoaDon/HoaDon.vue'
 import PhieuGiamGia from './views/khuyenMai/phieugiamgia/PhieuGiamGia.vue'
 import DotGiamGia from './views/khuyenMai/dotgiamgia/DotGiamGia.vue'
@@ -15,6 +16,7 @@ import ChiTietSanPham from './views/sanPham/ChiTietSanPham.vue'
 import NhanVien from './views/taiKhoan/nhanvien/NhanVien.vue'
 import KhachHang from './views/taiKhoan/khachhang/KhachHang.vue'
 import HoaDonChiTiet from './views/hoaDon/HoaDonChiTiet.vue'
+import DoiTraHang from './views/hoaDon/DoiTraHang.vue'
 
 // Attribute management views
 import ThuongHieuPage from './views/thuocTinhSanPham/ThuongHieu.vue'
@@ -45,23 +47,25 @@ const routes = [
   { path: '/login', name: 'Login', component: Login, meta: { requiresGuest: true } },
   
   // Main routes
-  { path: '/', name: 'Home', redirect: '/ban-tai-quay' }, // Redirect to sales counter for all users
+  { path: '/', name: 'Home', redirect: () => authService.isAdmin() ? '/tong-quan' : '/ban-tai-quay' },
+  { path: '/tong-quan', name: 'TongQuan', component: TongQuan, meta: { requiresAuth: true, adminOnly: true } },
   { path: '/thong-ke', name: 'ThongKe', component: ThongKe, meta: { requiresAuth: true, adminOnly: true } },
 
-  // Sales counter - accessible by both admin and employees
-  { path: '/ban-tai-quay', name: 'BanTaiQuay', component: BanTaiQuay, meta: { requiresAuth: true, permission: 'ban-tai-quay' } },
+  // Only an employee account may operate the sales counter.
+  { path: '/ban-tai-quay', name: 'BanTaiQuay', component: BanTaiQuay, meta: { requiresAuth: true, employeeOnly: true, permission: 'ban-tai-quay' } },
 
   // Invoice management - accessible by both admin and employees
   { path: '/hoa-don', name: 'HoaDon', component: HoaDon, meta: { requiresAuth: true, permission: 'hoa-don' } },
   { path: '/hoa-don/chi-tiet/:id', name: 'HoaDonChiTiet', component: HoaDonChiTiet, meta: { requiresAuth: true, permission: 'hoa-don' } },
+  { path: '/doi-tra-hang', name: 'DoiTraHang', component: DoiTraHang, meta: { requiresAuth: true, permission: 'hoa-don' } },
 
   // Customer management - accessible by both admin and employees
   { path: '/khach-hang', name: 'KhachHang', component: KhachHang, meta: { requiresAuth: true, permission: 'khach-hang' } },
-  { path: '/them-khach-hang', name: 'ThemKhachHang', component: ThemKhachHang, meta: { requiresAuth: true, permission: 'khach-hang' } },
-  { path: '/khach-hang/edit/:id', name: 'EditKhachHang', component: EditKhachHang, meta: { requiresAuth: true, permission: 'khach-hang' } },
+  { path: '/them-khach-hang', name: 'ThemKhachHang', component: ThemKhachHang, meta: { requiresAuth: true, adminOnly: true } },
+  { path: '/khach-hang/edit/:id', name: 'EditKhachHang', component: EditKhachHang, meta: { requiresAuth: true, adminOnly: true } },
 
   // Voucher management - view accessible by both admin and employees, add/edit admin only
-  { path: '/phieu-giam-gia', name: 'PhieuGiamGia', component: PhieuGiamGia, meta: { requiresAuth: true, permission: 'phieu-giam-gia' } },
+  { path: '/phieu-giam-gia', name: 'PhieuGiamGia', component: PhieuGiamGia, meta: { requiresAuth: true, adminOnly: true } },
   { path: '/them-phieu-giam-gia', name: 'ThemPhieuGiamGia', component: ThemPhieuGiamGia, meta: { requiresAuth: true, adminOnly: true } },
 
   // Admin-only routes - Product management
@@ -145,11 +149,17 @@ router.beforeEach((to, from, next) => {
     
     // Check role-based permissions
     const requiresAdmin = to.matched.some(record => record.meta.adminOnly)
+    const requiresEmployee = to.matched.some(record => record.meta.employeeOnly)
     const requiredPermission = to.matched.find(record => record.meta.permission)?.meta.permission
     
     if (requiresAdmin && !authService.isAdmin()) {
       // Admin-only route but user is not admin
       next({ name: 'BanTaiQuay' }) // Redirect to sales counter
+      return
+    }
+
+    if (requiresEmployee && !authService.isEmployee()) {
+      next({ name: 'TongQuan' })
       return
     }
     
@@ -165,7 +175,7 @@ router.beforeEach((to, from, next) => {
     if (isAuthenticated) {
       // Redirect based on user role
       if (authService.isAdmin()) {
-        next({ name: 'ThongKe' }) // Admin goes to dashboard
+        next({ name: 'TongQuan' }) // Admin goes to overview
       } else {
         next({ name: 'BanTaiQuay' }) // Employee goes to sales counter
       }

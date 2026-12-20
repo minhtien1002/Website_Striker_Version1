@@ -1,13 +1,28 @@
 # Secrets (see application-local.properties.example)
 application-local.properties
+application.properties
 .env
 .env.local
+DB_STRIKER.txt
+database/ban_giao/Database_STRIKER_Complete_20261206.sql
 
 # Dependencies / build output
 node_modules/
 target/
 dist/
 sd-24-datn-fe-main/node/
+
+# Local verification builds and uploaded product files (never source artifacts)
+**/dist-codex*/
+**/dist-*/
+**/.codex-*/
+**/.vite-check/
+sd-24-datn-be-main/uploads/images/
+database/DATABASE_BAN_GIAO_STRIKER_20261206.zip
+database/DATABASE_BAN_GIAO_STRIKER_20261220.zip
+STRIKER_RELEASE_20261220.zip
+STRIKER_RELEASE_20261220_READY.zip
+STRIKER_RELEASE_20261220_SOURCE.zip
 
 # IDE / OS
 .idea/

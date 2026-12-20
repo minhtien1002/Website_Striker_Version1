@@ -1,18 +1,14 @@
 import axios from 'axios'
+import { attachAuthToken } from '@/services/authHttp.js'
 
-const API_BASE_URL = 'http://localhost:8080/api'
+const API_BASE_URL = 'http://localhost:8085/api'
 
 const productAPI = axios.create({
   baseURL: API_BASE_URL,
   timeout: 30000,
   headers: { 'Content-Type': 'application/json' }
 })
-
-productAPI.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token')
-  if (token) config.headers.Authorization = `Bearer ${token}`
-  return config
-})
+attachAuthToken(productAPI)
 
 /** Lấy câu thông báo lỗi từ response của backend (chuỗi hoặc {message}/{error}). */
 export const errorMessage = (error, fallback = 'Có lỗi xảy ra, vui lòng thử lại') => {
@@ -64,6 +60,7 @@ export const productService = {
   getProductDetailsPaged: (productId, params = {}) =>
     productAPI.get(`/chi-tiet-san-pham/product/${productId}`, { params: clean(params) }),
   getAllProductDetails: (params = {}) => productAPI.get('/chi-tiet-san-pham', { params: clean(params) }),
+  getLowStockVariants: (params = {}) => productAPI.get('/chi-tiet-san-pham/low-stock', { params: clean(params) }),
   getProductDetailById: (id) => productAPI.get(`/chi-tiet-san-pham/${id}`),
   updateProductDetail: (id, data) => productAPI.put(`/chi-tiet-san-pham/${id}`, data),
   toggleProductDetailStatus: (id) => productAPI.put(`/chi-tiet-san-pham/${id}/toggle-status`),
@@ -100,8 +97,16 @@ export const productService = {
 /** URL ảnh hiển thị được: ảnh tương đối của backend thì thêm host. */
 export const imageUrl = (url) => {
   if (!url) return ''
-  if (/^(https?:|data:|blob:)/.test(url)) return url
-  return `http://localhost:8080${url.startsWith('/') ? '' : '/'}${url}`
+  if (/^(data:|blob:)/i.test(url)) return url
+  const backendOrigin = new URL(API_BASE_URL).origin
+  if (/^https?:/i.test(url)) {
+    const parsed = new URL(url)
+    if (['localhost', '127.0.0.1'].includes(parsed.hostname) && parsed.pathname.startsWith('/uploads/')) {
+      return `${backendOrigin}${parsed.pathname}${parsed.search}`
+    }
+    return url
+  }
+  return `${backendOrigin}${url.startsWith('/') ? '' : '/'}${url}`
 }
 
 export const formatMoney = (v) =>

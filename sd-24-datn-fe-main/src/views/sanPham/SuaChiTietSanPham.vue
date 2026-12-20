@@ -2,7 +2,7 @@
   <div class="ui-page">
     <div class="ui-header">
       <div>
-        <h1 class="ui-title">Sửa chi tiết sản phẩm</h1>
+        <h1 class="ui-title">Sửa chi tiết <em>sản phẩm</em></h1>
         <p class="ui-sub" v-if="detail">{{ detail.ma }} · {{ detail.maSanPham }} - {{ detail.tenSanPham }}</p>
       </div>
       <button class="ui-btn" @click="goBack"><iconify-icon icon="solar:arrow-left-linear"></iconify-icon> Quay lại</button>
@@ -29,7 +29,8 @@
         </div>
         <div class="ui-field">
           <label>Giá bán (đ) <span class="req">*</span></label>
-          <input v-model="form.giaBan" type="number" min="1000" step="1000" class="ui-input" :class="{ invalid: errors.giaBan }" />
+          <CurrencyInput v-model="form.giaBan" class="ui-input" :class="{ invalid: errors.giaBan }" placeholder="Ví dụ: 250.000" aria-label="Giá bán, đơn vị đồng" />
+          <span v-if="!errors.giaBan" class="ui-hint">Tự thêm dấu chấm mỗi 3 chữ số.</span>
           <span v-if="errors.giaBan" class="ui-error">{{ errors.giaBan }}</span>
         </div>
         <div class="ui-field">
@@ -67,6 +68,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toastification'
 import { useConfirm } from '@/composables/useConfirm.js'
 import { productService, colorApi, sizeApi, errorMessage, imageUrl, formatMoney } from '@/services/api/productAPI.js'
+import CurrencyInput from '@/components/CurrencyInput.vue'
 
 const route = useRoute()
 const router = useRouter()

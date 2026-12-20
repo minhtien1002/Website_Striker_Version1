@@ -4,6 +4,8 @@ import com.example.sd_24_striker_be.config.VNPayConfig;
 import com.example.sd_24_striker_be.dto.sell.request.ClientPaymentRequest;
 import com.example.sd_24_striker_be.modal.bill.HoaDon;
 import com.example.sd_24_striker_be.repository.bill.HoaDonRepository;
+import com.example.sd_24_striker_be.repository.account.KhachHang.KhachHangRepository;
+import com.example.sd_24_striker_be.service.auth.CustomerSessionService;
 import com.example.sd_24_striker_be.repository.sell.HinhThucThanhToanRepository;
 import com.example.sd_24_striker_be.service.VNPayService;
 import com.example.sd_24_striker_be.service.sale.Client.impl.BanHangClientService;
@@ -51,6 +53,12 @@ public class VNPayClientController {
     @Autowired
     private HinhThucThanhToanRepository hinhThucThanhToanRepository;
 
+    @Autowired
+    private CustomerSessionService customerSessionService;
+
+    @Autowired
+    private KhachHangRepository khachHangRepository;
+
     @Value("${client.frontend.url:http://localhost:5173}")
     private String clientFrontendUrl;
 
@@ -60,6 +68,7 @@ public class VNPayClientController {
     @PostMapping("/vnpay/create/{hoaDonId}")
     public ResponseEntity<?> createVNPayPayment(
             HttpServletRequest request, 
+            @RequestHeader(value = "Authorization", required = false) String authorization,
             @PathVariable Integer hoaDonId,
             @RequestBody ClientPaymentRequest paymentRequest) {
         try {
@@ -76,7 +85,9 @@ public class VNPayClientController {
             // Bước này cũng tính lại tiền hàng / phí ship / tiền giảm ở server; nếu lỗi (vd voucher
             // hết hạn) thì dừng luôn thay vì vẫn tạo link thanh toán như trước.
             try {
-                banHangClientService.updateCustomerInfo(hoaDonId, paymentRequest);
+                banHangClientService.updateCustomerInfo(hoaDonId, paymentRequest, authenticatedCustomerId(authorization));
+            } catch (SecurityException e) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
             } catch (Exception e) {
                 return ResponseEntity.badRequest().body(e.getMessage());
             }
@@ -94,7 +105,7 @@ public class VNPayClientController {
             // Convert amount to long (VNPay expects amount in VND)
             long amount = totalAmount.longValue();
             String orderInfo = "Thanh toan don hang #" + hoaDonId + " - " + paymentRequest.getTenKhachHang();
-            String returnUrl = "http://localhost:8080/api/client-payment/vnpay-return";
+            String returnUrl = vnPayConfig.vnp_ClientReturnUrl;
             String invoiceId = hoaDonId.toString();
 
             // Create VNPay payment URL
@@ -114,6 +125,14 @@ public class VNPayClientController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body("Error creating VNPay payment: " + e.getMessage());
         }
+    }
+
+    private Integer authenticatedCustomerId(String authorization) {
+        if (authorization == null || authorization.isBlank()) return null;
+        Integer accountId = customerSessionService.requireAccountId(authorization);
+        return khachHangRepository.findByTaiKhoanId(accountId)
+                .map(khachHang -> khachHang.getId())
+                .orElseThrow(() -> new SecurityException("Không tìm thấy hồ sơ khách hàng của phiên đăng nhập"));
     }
 
     /**
@@ -231,13 +250,8 @@ public class VNPayClientController {
 
                     // Simply complete the payment - let the service preserve existing customer data
                     // The thanhToan method will use existing HoaDon data and only update payment method
-                    ClientPaymentRequest vnpayRequest = ClientPaymentRequest.builder()
-                            .phuongThucThanhToan("VNPAY")
-                            .ghiChu("Thanh toán qua VNPay")
-                            .build();
-
-                    // Complete the payment
-                    banHangClientService.thanhToan(hoaDonId, vnpayRequest);
+                    // Chỉ chốt đơn qua nhánh nội bộ sau khi chữ ký + số tiền từ VNPay đã hợp lệ.
+                    banHangClientService.confirmVnPayPayment(hoaDonId, hoaDon.getTongTienSauGiam());
                     System.out.println("CLIENT: VNPay payment completed successfully for invoice: " + invoiceId);
 
                     return invoiceId;

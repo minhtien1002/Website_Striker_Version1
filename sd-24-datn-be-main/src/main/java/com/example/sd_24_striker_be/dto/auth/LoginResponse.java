@@ -21,6 +21,7 @@ public class LoginResponse {
     private String tenNhanVien;
     private Integer customerId; // ID khách hàng (chỉ có khi role = 3)
     private String tenKhachHang; // Tên khách hàng (chỉ có khi role = 3)
+    private String sessionToken; // Phiên xác thực do BE cấp cho thao tác khách hàng nhạy cảm
     private boolean success;
     private String message;
     

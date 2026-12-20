@@ -38,8 +38,9 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useConfirm } from '@/composables/useConfirm.js';
+import { useModalBehavior } from '@/composables/useModalBehavior.js';
 import { Icon } from '@iconify/vue';
 
 const { state, setReason, accept, cancel } = useConfirm();
@@ -47,6 +48,7 @@ const { state, setReason, accept, cancel } = useConfirm();
 const reasonInput = ref(null);
 const showReasonError = ref(false);
 const reasonId = `confirm-reason-${Math.random().toString(36).slice(2, 8)}`;
+useModalBehavior(computed(() => state.open), cancel)
 
 const toneIcon = computed(() => {
   if (state.tone === 'danger') return 'solar:danger-triangle-bold';
@@ -65,24 +67,14 @@ const handleAccept = () => {
   accept();
 };
 
-// Cho phép đóng nhanh bằng Esc. Chỉ gắn listener khi hộp thoại đang mở để không giữ
-// một handler toàn cục suốt vòng đời ứng dụng.
-const onKeydown = (event) => {
-  if (event.key === 'Escape') cancel();
-};
-
 watch(() => state.open, async (open) => {
   if (!open) {
     showReasonError.value = false;
-    window.removeEventListener('keydown', onKeydown);
     return;
   }
-  window.addEventListener('keydown', onKeydown);
   await nextTick();
   if (state.requireReason) reasonInput.value?.focus();
 });
-
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 </script>
 
 <style scoped>
@@ -95,7 +87,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
   justify-content: center;
   padding: 16px;
   background: rgba(15, 23, 42, 0.55);
-  backdrop-filter: blur(2px);
 }
 
 .confirm-box {
@@ -106,6 +97,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
   padding: 28px 24px 20px;
   border: 1px solid #d1d5db;
   text-align: left;
+  transition: opacity 0.16s ease, transform 0.16s cubic-bezier(.2, .7, .2, 1);
 }
 
 .confirm-box .confirm-icon { margin: 0 0 12px; }
@@ -122,7 +114,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 }
 
 /* Một màu nhấn duy nhất cho mọi loại xác nhận (giao diện tối đa 3 màu) */
-.confirm-icon { background: #f3f4f6; color: #ff3b18; }
+.confirm-icon { background: #f3f4f6; color: #a8372a; }
 
 .confirm-title {
   margin: 0 0 8px;
@@ -216,11 +208,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
   color: #334155;
 }
 
-.btn-accept { background: #ff3b18; color: #fff; }
+.btn-accept { background: #a8372a; color: #fff; }
 
 .confirm-fade-enter-active,
 .confirm-fade-leave-active { transition: opacity 0.16s ease; }
 
+.confirm-fade-enter-active .confirm-box,
+.confirm-fade-leave-active .confirm-box { will-change: opacity, transform; }
+
 .confirm-fade-enter-from,
 .confirm-fade-leave-to { opacity: 0; }
+
+.confirm-fade-enter-from .confirm-box,
+.confirm-fade-leave-to .confirm-box { opacity: 0; transform: translate3d(0, 8px, 0) scale(.99); }
+
+@media (prefers-reduced-motion: reduce) {
+  .confirm-overlay, .confirm-box, .confirm-fade-enter-active, .confirm-fade-leave-active { transition-duration: .01ms; }
+}
 </style>

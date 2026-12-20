@@ -5,9 +5,10 @@
     <div class="sidebar-content">
       <div class="sidebar-header">
         <div class="logo-container">
-          <div class="logo-wrapper">
-            <img src="@/assets/images/logo.png" alt="STRIKER" class="logo-img logo-img-light" />
-            <img src="@/assets/images/logo-trang.png" alt="STRIKER" class="logo-img logo-img-dark" />
+          <div class="logo-wrapper brand-lockup" aria-label="Striker - Trang quản trị">
+            <img src="@/assets/images/logo.png" alt="STRIKER Authentic Sportswear" class="logo-img logo-img-light brand-lockup__logo" />
+            <img src="@/assets/images/logo-trang.png" alt="" aria-hidden="true" class="logo-img logo-img-dark brand-lockup__logo" />
+            <span class="brand-lockup__caption">TRANG QUẢN TRỊ</span>
           </div>
         </div>
       </div>
@@ -86,12 +87,12 @@
       <div class="sidebar-footer">
         <div class="footer-content">
           <div class="user-profile">
-            <div class="user-avatar">
-              <img src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1000&q=80" alt="User Avatar" class="avatar-image">
+          <div class="user-avatar" aria-hidden="true">
+              <span class="avatar-initial">{{ (currentUser?.tenNhanVien || currentUser?.username || 'U').trim().charAt(0).toUpperCase() }}</span>
               <div class="status-indicator"></div>
             </div>
             <div class="user-info">
-              <div class="user-name">{{ currentUser?.username || 'Người dùng' }}</div>
+              <div class="user-name">{{ currentUser?.tenNhanVien || currentUser?.username || 'Người dùng' }}</div>
               <div class="user-role">{{ getUserRoleText(currentUser?.tenQuyen) }}</div>
             </div>
             <div class="user-actions">
@@ -125,9 +126,11 @@ export default {
     return {
       currentUser: null,
       menuItems: [
-        { path: '/thong-ke', label: 'Thống kê', icon: 'solar:home-smile-outline', adminOnly: true },
-        { path: '/ban-tai-quay', label: 'Bán Tại Quầy', icon: 'solar:shop-outline', permission: 'ban-tai-quay' },
-        { path: '/hoa-don', label: 'Quản Lý Hóa Đơn', icon: 'solar:document-outline', permission: 'hoa-don' },
+        { path: '/tong-quan', label: 'Tổng quan', icon: 'solar:widget-2-outline', adminOnly: true },
+        { path: '/thong-ke', label: 'Thống kê', icon: 'solar:chart-square-outline', adminOnly: true },
+        { path: '/ban-tai-quay', label: 'Bán Tại Quầy', icon: 'solar:shop-outline', employeeOnly: true, permission: 'ban-tai-quay' },
+        { path: '/hoa-don', label: authService.isEmployee() ? 'Tra Cứu Hóa Đơn' : 'Quản Lý Hóa Đơn', icon: 'solar:document-outline', permission: 'hoa-don' },
+        { path: '/doi-tra-hang', label: 'Quản Lý Đổi / Trả Hàng', icon: 'solar:undo-left-round-outline', permission: 'hoa-don' },
         {
           path: '/san-pham',
           label: 'Quản Lý Sản Phẩm',
@@ -148,10 +151,10 @@ export default {
             { path: '/thuoc-tinh/danh-muc', label: 'Thể Loại', icon: 'solar:folder-outline', adminOnly: true },
           ],
         },
-        { path: '/phieu-giam-gia', label: 'Quản Lý Phiếu Giảm Giá', icon: 'solar:tag-horizontal-outline', permission: 'phieu-giam-gia' },
+        { path: '/phieu-giam-gia', label: 'Quản Lý Phiếu Giảm Giá', icon: 'solar:tag-horizontal-outline', adminOnly: true },
         { path: '/dot-giam-gia', label: 'Quản Lý Đợt Giảm Giá', icon: 'solar:sale-outline', adminOnly: true },
         { path: '/nhan-vien', label: 'Quản Lý Nhân Viên', icon: 'solar:users-group-rounded-outline', adminOnly: true },
-        { path: '/khach-hang', label: 'Quản Lý Khách Hàng', icon: 'solar:user-outline', permission: 'khach-hang' },
+        { path: '/khach-hang', label: authService.isEmployee() ? 'Tra Cứu Khách Hàng' : 'Quản Lý Khách Hàng', icon: 'solar:user-outline', permission: 'khach-hang' },
       ],
     };
   },
@@ -162,6 +165,7 @@ export default {
   },
   methods: {
     hasAccessToMenuItem(item) {
+      if (item.employeeOnly) return authService.isEmployee();
       // Admin has access to everything
       if (authService.isAdmin()) {
         return true;
@@ -294,10 +298,10 @@ export default {
     width: 100%;
     background: linear-gradient(180deg, 
       rgba(255, 255, 255, 0.95) 0%, 
-      rgba(248, 250, 252, 0.95) 100%);
+      rgba(247, 245, 242, 0.95) 100%);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
-    border-right: 1px solid rgba(226, 232, 240, 0.8);
+    border-right: 1px solid rgba(231, 229, 228, 0.8);
     box-shadow: 
       0 25px 50px rgba(0, 0, 0, 0.15),
       0 0 0 1px rgba(255, 255, 255, 0.05);
@@ -307,7 +311,7 @@ export default {
   }
 
   .sidebar-header {
-    border-bottom: 1px solid rgba(226, 232, 240, 0.5);
+    border-bottom: 1px solid rgba(231, 229, 228, 0.5);
     background: rgba(255, 255, 255, 0.8);
 
     .logo-container {
@@ -366,7 +370,7 @@ export default {
         .section-title {
           font-size: 11px;
           font-weight: 600;
-          color: #64748b;
+          color: #78716c;
           text-transform: uppercase;
           letter-spacing: 1px;
           white-space: nowrap;
@@ -393,7 +397,7 @@ export default {
             padding: 12px 16px;
             border-radius: 12px;
             text-decoration: none;
-            color: #475569;
+            color: #57534e;
             font-weight: 500;
             font-size: 14px;
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -414,7 +418,7 @@ export default {
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                color: #64748b;
+                color: #78716c;
                 font-size: 18px;
                 transition: all 0.3s ease;
               }
@@ -432,13 +436,13 @@ export default {
               transform: translateY(-50%);
               width: 3px;
               height: 0;
-              background: linear-gradient(180deg, #ff3b18 0%, #c92c10 100%);
+              background: linear-gradient(180deg, #a8372a 0%, #872b22 100%);
               border-radius: 0 2px 2px 0;
               transition: all 0.3s ease;
             }
 
             .menu-expand-icon {
-              color: #94a3b8;
+              color: #a8a29e;
               font-size: 16px;
               transition: all 0.3s ease;
 
@@ -448,30 +452,30 @@ export default {
             }
 
             &:hover {
-              background: rgba(255, 59, 24, 0.08);
-              color: #ff3b18;
+              background: rgba(168, 55, 42, 0.08);
+              color: #a8372a;
               transform: translateX(4px);
 
               .menu-icon {
-                color: #ff3b18;
+                color: #a8372a;
                 transform: scale(1.1);
               }
 
               .menu-expand-icon {
-                color: #ff3b18;
+                color: #a8372a;
               }
             }
 
             &.menu-item-active {
               background: linear-gradient(135deg, 
-                rgba(255, 59, 24, 0.15) 0%, 
+                rgba(168, 55, 42, 0.15) 0%,
                 rgba(0, 86, 179, 0.1) 100%);
-              color: #ff3b18;
+              color: #a8372a;
               font-weight: 600;
-              box-shadow: 0 4px 12px rgba(255, 59, 24, 0.2);
+              box-shadow: 0 4px 12px rgba(168, 55, 42, 0.2);
 
               .menu-icon {
-                color: #ff3b18;
+                color: #a8372a;
                 transform: scale(1.1);
               }
 
@@ -480,7 +484,7 @@ export default {
               }
 
               .menu-expand-icon {
-                color: #ff3b18;
+                color: #a8372a;
               }
             }
 
@@ -500,7 +504,7 @@ export default {
 
               .submenu-content {
                 padding: 8px 0 8px 12px;
-                border-left: 2px solid rgba(255, 59, 24, 0.1);
+                border-left: 2px solid rgba(168, 55, 42, 0.1);
                 margin-left: 16px;
 
                 .submenu-item {
@@ -509,7 +513,7 @@ export default {
                   padding: 10px 16px;
                   border-radius: 8px;
                   text-decoration: none;
-                  color: #64748b;
+                  color: #78716c;
                   font-size: 13px;
                   font-weight: 500;
                   transition: all 0.3s ease;
@@ -524,7 +528,7 @@ export default {
                       width: 6px;
                       height: 6px;
                       border-radius: 50%;
-                      background: #cbd5e1;
+                      background: #d6d3d1;
                       transition: all 0.3s ease;
                     }
 
@@ -535,7 +539,7 @@ export default {
                       align-items: center;
                       justify-content: center;
                       font-size: 14px;
-                      color: #94a3b8;
+                      color: #a8a29e;
                       transition: all 0.3s ease;
                     }
 
@@ -545,33 +549,33 @@ export default {
                   }
 
                   &:hover {
-                    background: rgba(255, 59, 24, 0.06);
-                    color: #ff3b18;
+                    background: rgba(168, 55, 42, 0.06);
+                    color: #a8372a;
                     transform: translateX(4px);
 
                     .submenu-dot {
-                      background: #ff3b18;
+                      background: #a8372a;
                       transform: scale(1.3);
                     }
 
                     .submenu-icon {
-                      color: #ff3b18;
+                      color: #a8372a;
                     }
                   }
 
                   &.submenu-item-active {
-                    background: rgba(255, 59, 24, 0.1);
-                    color: #ff3b18;
+                    background: rgba(168, 55, 42, 0.1);
+                    color: #a8372a;
                     font-weight: 600;
 
                     .submenu-dot {
-                      background: #ff3b18;
+                      background: #a8372a;
                       transform: scale(1.3);
-                      box-shadow: 0 0 8px rgba(255, 59, 24, 0.4);
+                      box-shadow: 0 0 8px rgba(168, 55, 42, 0.4);
                     }
 
                     .submenu-icon {
-                      color: #ff3b18;
+                      color: #a8372a;
                     }
                   }
                 }
@@ -589,7 +593,7 @@ export default {
 
   .sidebar-footer {
     padding: 16px;
-    border-top: 1px solid rgba(226, 232, 240, 0.5);
+    border-top: 1px solid rgba(231, 229, 228, 0.5);
     background: rgba(248, 250, 252, 0.8);
 
     .footer-content {
@@ -620,7 +624,7 @@ export default {
             height: 40px;
             border-radius: 12px;
             object-fit: cover;
-            border: 2px solid rgba(255, 59, 24, 0.2);
+            border: 2px solid rgba(168, 55, 42, 0.2);
             transition: all 0.3s ease;
           }
 
@@ -653,7 +657,7 @@ export default {
 
           .user-role {
             font-size: 12px;
-            color: #64748b;
+            color: #78716c;
             font-weight: 500;
             white-space: nowrap;
             overflow: hidden;
@@ -676,12 +680,12 @@ export default {
             justify-content: center;
             cursor: pointer;
             transition: all 0.3s ease;
-            color: #64748b;
+            color: #78716c;
             font-size: 16px;
 
             &:hover {
-              background: rgba(255, 59, 24, 0.1);
-              color: #ff3b18;
+              background: rgba(168, 55, 42, 0.1);
+              color: #a8372a;
               transform: scale(1.05);
             }
 
@@ -700,7 +704,7 @@ export default {
         .version-text {
           font-size: 11px;
           font-weight: 500;
-          color: #94a3b8;
+          color: #a8a29e;
           text-transform: uppercase;
           letter-spacing: 0.5px;
         }
@@ -731,6 +735,59 @@ export default {
       }
     }
   }
+}
+
+/* Compact, quiet admin shell matching the Figma layout while retaining the live menu. */
+.modern-sidebar {
+  width: 260px;
+  transition: transform .25s ease;
+}
+.modern-sidebar .sidebar-content,
+.modern-sidebar .sidebar-header,
+.modern-sidebar .sidebar-footer {
+  background: #fff;
+  box-shadow: none;
+}
+.modern-sidebar .sidebar-header { min-height: 88px; border-bottom: 1px solid #eee9e4; }
+.modern-sidebar .logo-wrapper { padding: 12px 0 !important; }
+.modern-sidebar .brand-lockup { box-sizing: border-box; width: 100%; align-items: center; flex-direction: column; justify-content: center; gap: 0; padding: 10px 20px !important; text-align: center; }
+.modern-sidebar .brand-lockup__logo { display: block; width: 190px !important; height: 48px !important; margin-inline: auto; object-fit: cover; object-position: center; transform: translateX(-3px); }
+.modern-sidebar .brand-lockup__logo.logo-img-light { filter: sepia(1) saturate(1.45) hue-rotate(315deg) contrast(1.06); }
+.modern-sidebar .brand-lockup__caption { color: #9a8f86; font: 700 9px/1.2 'Be Vietnam Pro', sans-serif; letter-spacing: .2em; }
+.modern-sidebar .sidebar-navigation { padding: 18px 0; }
+.modern-sidebar .nav-section { padding: 0 14px !important; }
+.modern-sidebar .nav-section-header { margin-bottom: 10px !important; padding: 0 8px; }
+.modern-sidebar .section-line { display: none; }
+.modern-sidebar .section-title { color: #9a8f86 !important; font-size: 10px !important; letter-spacing: 1.35px !important; }
+.modern-sidebar .menu-item-container { margin-bottom: 3px !important; }
+.modern-sidebar .menu-item {
+  min-height: 40px;
+  padding: 9px 11px !important;
+  border-radius: 5px !important;
+  color: #4c4641 !important;
+  font-size: 13px !important;
+  transition: background .16s ease, color .16s ease !important;
+}
+.modern-sidebar .menu-item:hover { background: #f4f1ed !important; color: #a8372a !important; transform: none !important; }
+.modern-sidebar .menu-item.menu-item-active {
+  background: #1c1917 !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+.modern-sidebar .menu-item.menu-item-active .menu-icon { color: #fff !important; transform: none !important; }
+.modern-sidebar .menu-item-indicator { display: none; }
+.modern-sidebar .menu-icon { font-size: 17px !important; }
+.modern-sidebar .sidebar-footer { padding: 12px 14px !important; border-top: 1px solid #eee9e4; }
+.modern-sidebar .user-profile { padding: 9px !important; border-radius: 6px !important; background: #faf9f7 !important; border: 1px solid #eee9e4 !important; box-shadow: none !important; }
+.modern-sidebar .user-profile:hover { transform: none !important; box-shadow: none !important; }
+.modern-sidebar .avatar-image,
+.modern-sidebar .avatar-initial { width: 34px !important; height: 34px !important; border-radius: 50% !important; }
+.modern-sidebar .avatar-initial { display: grid; place-items: center; background: #a8372a; color: #fff; font-size: 13px; font-weight: 700; }
+.modern-sidebar .status-indicator { width: 9px !important; height: 9px !important; }
+.dark .modern-sidebar .brand-lockup__caption { color: #b7aaa1; }
+
+@media (max-width: 768px) {
+  .modern-sidebar { width: min(280px, 88vw); }
 }
 
 // Dark theme styles
@@ -766,7 +823,7 @@ export default {
     .nav-section {
       .nav-section-header {
         .section-title {
-          color: #94a3b8;
+          color: #a8a29e;
         }
 
         .section-line {
@@ -779,20 +836,20 @@ export default {
       .nav-menu {
         .menu-item-container {
           .menu-item {
-            color: #cbd5e1;
+            color: #d6d3d1;
 
             .menu-item-content {
               .menu-icon {
-                color: #94a3b8;
+                color: #a8a29e;
               }
             }
 
             .menu-expand-icon {
-              color: #64748b;
+              color: #78716c;
             }
 
             &:hover {
-              background: rgba(255, 59, 24, 0.15);
+              background: rgba(168, 55, 42, 0.15);
               color: #ff8a6e;
 
               .menu-icon {
@@ -806,7 +863,7 @@ export default {
 
             &.menu-item-active {
               background: linear-gradient(135deg, 
-                rgba(255, 59, 24, 0.2) 0%, 
+                rgba(168, 55, 42, 0.2) 0%,
                 rgba(0, 86, 179, 0.15) 100%);
               color: #ff8a6e;
 
@@ -823,23 +880,23 @@ export default {
           .menu-group {
             .submenu-container {
               .submenu-content {
-                border-left: 2px solid rgba(255, 59, 24, 0.2);
+                border-left: 2px solid rgba(168, 55, 42, 0.2);
 
                 .submenu-item {
-                  color: #94a3b8;
+                  color: #a8a29e;
 
                   .submenu-item-content {
                     .submenu-dot {
-                      background: #64748b;
+                      background: #78716c;
                     }
 
                     .submenu-icon {
-                      color: #64748b;
+                      color: #78716c;
                     }
                   }
 
                   &:hover {
-                    background: rgba(255, 59, 24, 0.1);
+                    background: rgba(168, 55, 42, 0.1);
                     color: #ff8a6e;
 
                     .submenu-dot {
@@ -852,7 +909,7 @@ export default {
                   }
 
                   &.submenu-item-active {
-                    background: rgba(255, 59, 24, 0.15);
+                    background: rgba(168, 55, 42, 0.15);
                     color: #ff8a6e;
 
                     .submenu-dot {
@@ -903,14 +960,14 @@ export default {
           }
 
           .user-role {
-            color: #94a3b8;
+            color: #a8a29e;
           }
         }
 
         .user-actions {
           .action-btn {
             background: rgba(71, 85, 105, 0.3);
-            color: #94a3b8;
+            color: #a8a29e;
 
             &:hover {
               background: rgba(102, 179, 255, 0.2);
@@ -927,7 +984,7 @@ export default {
 
       .version-info {
         .version-text {
-          color: #64748b;
+          color: #78716c;
         }
       }
     }
@@ -970,8 +1027,8 @@ export default {
   align-items: center;
   justify-content: space-between;
   padding: 20px 24px;
-  border-bottom: 1px solid #e5e7eb;
-  background: #f9fafb;
+  border-bottom: 1px solid #e7e5e4;
+  background: #fafaf9;
 }
 
 .modal-title {
@@ -1001,7 +1058,7 @@ export default {
 }
 
 .close-modal:hover {
-  background: #f3f4f6;
+  background: #f5f5f4;
   color: #374151;
 }
 
@@ -1039,8 +1096,8 @@ export default {
   gap: 12px;
   justify-content: flex-end;
   padding: 20px 24px;
-  background: #f9fafb;
-  border-top: 1px solid #e5e7eb;
+  background: #fafaf9;
+  border-top: 1px solid #e7e5e4;
 }
 
 .btn {
@@ -1059,13 +1116,13 @@ export default {
 }
 
 .btn.secondary {
-  background: #f3f4f6;
+  background: #f5f5f4;
   color: #374151;
   border: 1px solid #d1d5db;
 }
 
 .btn.secondary:hover {
-  background: #e5e7eb;
+  background: #e7e5e4;
   color: #1f2937;
 }
 
@@ -1097,7 +1154,7 @@ export default {
 // Dark theme for modal
 .dark .modal-content {
   background: #1f2937;
-  color: #f9fafb;
+  color: #fafaf9;
 }
 
 .dark .modal-header {
@@ -1106,7 +1163,7 @@ export default {
 }
 
 .dark .modal-title {
-  color: #f9fafb;
+  color: #fafaf9;
 }
 
 .dark .close-modal {
@@ -1115,7 +1172,7 @@ export default {
 
 .dark .close-modal:hover {
   background: #374151;
-  color: #f3f4f6;
+  color: #f5f5f4;
 }
 
 .dark .confirm-message {
@@ -1141,7 +1198,7 @@ export default {
 
 .dark .btn.secondary:hover {
   background: #4b5563;
-  color: #f9fafb;
+  color: #fafaf9;
 }
 
 // Responsive design

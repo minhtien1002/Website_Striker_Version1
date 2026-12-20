@@ -54,14 +54,14 @@
                 <textElement textAlignment="Center" verticalAlignment="Middle">
                     <font fontName="DejaVu Sans" size="10"/>
                 </textElement>
-                <text><![CDATA[Tầng 5, Tòa nhà FPT Polytechnic, 13 Trịnh Văn Bô, Nam Từ Liêm, Hà Nội]]></text>
+                <text><![CDATA[Tòa nhà FPT Polytechnic, Cổng số 2, 13 Trịnh Văn Bô, Xuân Phương, Nam Từ Liêm, Hà Nội]]></text>
             </staticText>
             <staticText>
                 <reportElement x="0" y="65" width="555" height="15"/>
                 <textElement textAlignment="Center" verticalAlignment="Middle">
                     <font fontName="DejaVu Sans" size="10"/>
                 </textElement>
-                <text><![CDATA[SĐT: 0123 456 789 | Email: contact@striker.vn]]></text>
+                <text><![CDATA[SĐT: 0971502422 | Email: support@striker.vn]]></text>
             </staticText>
             <!-- Dashed line to separate header -->
             <line>
@@ -96,14 +96,14 @@
                     <font fontName="DejaVu Sans" size="10"/>
                     <paragraph lineSpacing="Single"/>
                 </textElement>
-                <text><![CDATA[Tầng 5, Tòa nhà FPT Polytechnic, 13 Trịnh Văn Bô, Nam Từ Liêm, Hà Nội]]></text>
+                <text><![CDATA[Tòa nhà FPT Polytechnic, Cổng số 2, 13 Trịnh Văn Bô, Xuân Phương, Nam Từ Liêm, Hà Nội]]></text>
             </staticText>
             <staticText>
                 <reportElement x="0" y="65" width="270" height="15"/>
                 <textElement textAlignment="Left" verticalAlignment="Middle">
                     <font fontName="DejaVu Sans" size="10"/>
                 </textElement>
-                <text><![CDATA[SĐT: 0123 456 789]]></text>
+                <text><![CDATA[SĐT: 0971502422]]></text>
             </staticText>
 
             <!-- Vertical dashed line to separate sender and receiver -->
@@ -339,7 +339,7 @@
                     <font fontName="DejaVu Sans" size="10"/>
                     <paragraph lineSpacing="Single"/>
                 </textElement>
-                <text><![CDATA[2. Nếu có vấn đề sau khi mua hàng, hãy liên hệ số: 0334.536.700.]]></text>
+                <text><![CDATA[2. Nếu có vấn đề sau khi mua hàng, hãy liên hệ số: 0971502422.]]></text>
             </staticText>
             <staticText>
                 <reportElement x="0" y="75" width="555" height="15"/>

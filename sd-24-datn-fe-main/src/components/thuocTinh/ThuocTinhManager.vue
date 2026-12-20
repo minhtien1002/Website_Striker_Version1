@@ -1,14 +1,15 @@
 <template>
   <div class="ui-page">
-    <div class="ui-header">
-      <div>
-        <h1 class="ui-title">Quản lý {{ config.label }}</h1>
-        <p class="ui-sub">{{ items.length }} {{ config.label }} · {{ soHoatDong }} đang hoạt động</p>
-      </div>
-      <button class="ui-btn primary" @click="router.push(`${config.route}/them`)">
-        <iconify-icon icon="solar:add-square-linear"></iconify-icon> Thêm {{ config.label }}
-      </button>
-    </div>
+    <Breadcrumb
+      :items="breadcrumbItems"
+      :actions="breadcrumbActions"
+      :show-page-info="true"
+      :page-title="pageTitle"
+      :page-title-accent="config.label"
+      page-description="Quản lý danh sách và trạng thái thuộc tính sản phẩm."
+      page-icon="solar:tag-bold-duotone"
+      :page-stats="pageStats"
+    />
 
     <div class="ui-panel">
       <div class="ui-filters">
@@ -38,6 +39,7 @@
               <th style="width:60px">STT</th>
               <th style="width:110px">Mã</th>
               <th>Tên {{ config.label }}</th>
+              <th v-if="config.hexField" style="width:190px">Màu hiển thị</th>
               <th>Chú thích</th>
               <th style="width:120px">Ngày tạo</th>
               <th style="width:150px">Trạng thái</th>
@@ -45,12 +47,19 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-if="loading"><td colspan="7" class="ui-empty">Đang tải...</td></tr>
-            <tr v-else-if="!pageItems.length"><td colspan="7" class="ui-empty">Không có {{ config.label }} nào.</td></tr>
+            <tr v-if="loading"><td :colspan="config.hexField ? 8 : 7" class="ui-empty">Đang tải...</td></tr>
+            <tr v-else-if="!pageItems.length"><td :colspan="config.hexField ? 8 : 7" class="ui-empty">Không có {{ config.label }} nào.</td></tr>
             <tr v-for="(item, i) in pageItems" :key="item.id">
               <td>{{ (page - 1) * pageSize + i + 1 }}</td>
               <td>{{ item.ma }}</td>
               <td><strong>{{ item.ten }}</strong></td>
+              <td v-if="config.hexField">
+                <span v-if="item.maMauSacHex" style="display:inline-flex;align-items:center;gap:8px">
+                  <span :style="{ width: '22px', height: '22px', borderRadius: '50%', border: '1px solid #d6d1cc', backgroundColor: item.maMauSacHex }"></span>
+                  <code>{{ item.maMauSacHex }}</code>
+                </span>
+                <span v-else class="ui-error">Chưa có mã HEX</span>
+              </td>
               <td class="ui-muted">{{ item.moTa || '—' }}</td>
               <td>{{ formatDate(item.ngayTao) }}</td>
               <td>
@@ -87,6 +96,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToast } from 'vue-toastification'
 import { useConfirm } from '@/composables/useConfirm.js'
+import Breadcrumb from '@/components/Breadcrumb.vue'
 import { errorMessage, formatDate } from '@/services/api/productAPI.js'
 
 /**
@@ -98,6 +108,23 @@ const config = props.config
 const router = useRouter()
 const toast = useToast()
 const { confirm } = useConfirm()
+const pageTitle = computed(() => `Quản lý ${config.label}`)
+const displayLabel = computed(() => config.label.charAt(0).toUpperCase() + config.label.slice(1))
+const breadcrumbItems = computed(() => [
+  { label: 'Sản phẩm', path: '/san-pham' },
+  { label: 'Thuộc tính sản phẩm' },
+  { label: displayLabel.value }
+])
+const pageStats = computed(() => [
+  { icon: 'solar:tag-bold', value: items.value.length, label: `Tổng ${config.label}` },
+  { icon: 'solar:check-circle-bold', value: soHoatDong.value, label: 'Đang hoạt động' }
+])
+const breadcrumbActions = [{
+  label: `Thêm ${config.label}`,
+  icon: 'solar:add-square-linear',
+  type: 'primary',
+  handler: () => router.push(`${config.route}/them`)
+}]
 
 const items = ref([])
 const loading = ref(false)
@@ -113,7 +140,7 @@ const filtered = computed(() => {
     if (filters.trangThai === 'active' && !it.hoatDong) return false
     if (filters.trangThai === 'inactive' && it.hoatDong) return false
     if (!kw) return true
-    return [it.ma, it.ten, it.moTa].some((v) => normalize(v).includes(kw))
+    return [it.ma, it.ten, it.moTa, it.maMauSacHex].some((v) => normalize(v).includes(kw))
   })
 })
 const pageItems = computed(() => filtered.value.slice((page.value - 1) * pageSize, page.value * pageSize))
@@ -128,6 +155,7 @@ const load = async () => {
       id: d.id,
       ma: d[config.maField],
       ten: d[config.tenField],
+      maMauSacHex: config.hexField ? (d[config.hexField] || null) : null,
       moTa: d.moTa,
       ngayTao: d.ngayTao,
       hoatDong: !d.deleted

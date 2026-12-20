@@ -30,6 +30,7 @@ public class ChiTietSanPhamResponse {
 
     private Integer idMauSac;
     private String tenMauSac;
+    private String maMauSacHex;
 
     private Integer idKichCo;
     private String tenKichCo;

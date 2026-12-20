@@ -6,28 +6,28 @@
     <template v-else-if="hd">
       <div class="ui-header">
         <div>
-          <h1 class="ui-title">Hóa đơn {{ hd.maHoaDon }}</h1>
+          <h1 class="ui-title">Hóa đơn <em>{{ hd.maHoaDon }}</em></h1>
           <p class="ui-sub">
             {{ isTaiQuay ? 'Bán tại quầy' : 'Đơn online' }} · Tạo lúc {{ formatDate(hd.ngayTao, true) }} ·
-            <span class="ui-badge on">{{ getStatusName(hd.trangThai) }}</span>
+            <span class="ui-badge on invoice-status">{{ getStatusName(hd.trangThai) }}</span>
           </p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="ui-btn" @click="router.push('/hoa-don')"><iconify-icon icon="solar:arrow-left-linear"></iconify-icon> Danh sách</button>
-          <button class="ui-btn" @click="printPdf"><iconify-icon icon="solar:printer-linear"></iconify-icon> In hóa đơn</button>
-          <button v-if="nextStatus !== null && !isTaiQuay" class="ui-btn primary" :disabled="busy" @click="advance">
+          <button
+            class="ui-btn"
+            @click="printPdf"
+            :disabled="Number(hd.trangThai) === 0"
+            :title="Number(hd.trangThai) === 0 ? 'Hóa đơn đang chờ thanh toán, chưa thể in' : 'In hóa đơn'"
+          ><iconify-icon icon="solar:printer-linear"></iconify-icon> In hóa đơn</button>
+          <button v-if="isAdmin && nextStatus !== null && !isTaiQuay" class="ui-btn primary" :disabled="busy" @click="advance">
             Chuyển sang "{{ getStatusName(nextStatus) }}"
           </button>
           
           <!-- Nút Giao thất bại mở Modal mới -->
-          <button v-if="canMarkDeliveryFailed(hd.trangThai)" class="ui-btn" :disabled="busy" @click="openFailDelivery">Giao thất bại</button>
+          <button v-if="isAdmin && canMarkDeliveryFailed(hd.trangThai)" class="ui-btn" :disabled="busy" @click="openFailDelivery">Giao thất bại</button>
           
-          <!-- Nút Hoàn kho mở Modal mới -->
-          <button v-if="canRestock(hd.trangThai)" class="ui-btn warning" :disabled="busy" @click="openRestock">Hoàn kho</button>
-          
-          <button v-if="canCancelOrder(hd.trangThai) && !isTaiQuay" class="ui-btn danger" :disabled="busy" @click="cancel">Hủy đơn</button>
-          <button v-if="canConfirmReturn(hd.trangThai)" class="ui-btn" :disabled="busy" @click="confirmReturn">Xác nhận hoàn hàng</button>
-          <button v-if="canRejectReturn(hd.trangThai)" class="ui-btn" :disabled="busy" @click="rejectReturn">Từ chối hoàn hàng</button>
+          <button v-if="isAdmin && canCancelOrder(hd.trangThai) && !isTaiQuay" class="ui-btn danger" :disabled="busy" @click="cancel">Hủy đơn</button>
         </div>
       </div>
 
@@ -64,15 +64,26 @@
             <dt>Ngày thanh toán</dt><dd>{{ formatDate(hd.ngayThanhToan, true) }}</dd>
             <dt>Hình thức</dt>
             <dd>
-              <div v-for="(t, i) in hd.thanhToanInfos" :key="i">{{ t.kieuThanhToan }}: {{ formatMoney(Number(t.tienMat || 0) + Number(t.tienChuyenKhoan || 0)) }}</div>
+              <div v-for="(t, i) in hd.thanhToanInfos" :key="i">{{ t.kieuThanhToan?.toUpperCase() === 'COD' ? 'COD' : `${t.kieuThanhToan}: ${formatMoney(Number(t.tienMat || 0) + Number(t.tienChuyenKhoan || 0))}` }}</div>
               <span v-if="!hd.thanhToanInfos?.length">—</span>
             </dd>
-            <dt>Tiền hàng</dt><dd>{{ formatMoney(hd.tienSanPham) }}</dd>
+            <dt>Tổng tiền sản phẩm</dt><dd>{{ formatMoney(hd.tienSanPham) }}</dd>
             <dt>Phí vận chuyển</dt><dd>{{ formatMoney(hd.phiVanChuyen || 0) }}</dd>
-            <dt>Giảm giá</dt><dd>{{ hd.tienGiam > 0 ? `- ${formatMoney(hd.tienGiam)}` : '—' }}<span v-if="hd.maGiamGia" class="ui-muted"> (phiếu {{ hd.maGiamGia }})</span></dd>
+            <dt>Giảm giá</dt><dd>{{ hd.tienGiam > 0 ? `- ${formatMoney(hd.tienGiam)}` : '—' }}<span v-if="hd.maGiamGia" class="ui-muted"> (tiền hàng: {{ hd.maGiamGia }})</span><span v-if="hd.maGiamGiaPhiShip" class="ui-muted"> (phí ship: {{ hd.maGiamGiaPhiShip }})</span></dd>
             <dt>Tổng thanh toán</dt><dd class="ui-accent" style="font-size:1.15rem">{{ formatMoney(hd.tongTienSauGiam) }}</dd>
           </dl>
         </div>
+      </div>
+
+      <div v-if="!isTaiQuay" class="ui-panel shipping-panel">
+        <h3 class="ui-panel-title">Thông tin vận chuyển</h3>
+        <dl class="ui-dl">
+            <dt>Đơn vị vận chuyển</dt><dd>{{ shippingCarrierLabel(hd.donViVanChuyen) || 'Chưa cập nhật' }}</dd>
+          <dt>Mã vận đơn</dt><dd>{{ hd.maVanDon || 'Chưa cập nhật' }}</dd>
+          <dt>Người giao hàng</dt><dd>{{ hd.tenShipper || 'Chưa cập nhật' }}</dd>
+          <dt>Số điện thoại shipper</dt><dd>{{ hd.sdtShipper || 'Chưa cập nhật' }}</dd>
+          <dt>Ghi chú theo dõi</dt><dd>{{ Number(hd.trangThai) === 4 ? 'Cửa hàng cập nhật hành trình; chỉ khách hàng mới có thể xác nhận đã nhận hàng.' : hd.maVanDon ? 'Mã do cửa hàng nhập; trạng thái vẫn cần được cập nhật thủ công.' : 'Nhập hãng và mã vận đơn khi bàn giao hàng.' }}</dd>
+        </dl>
       </div>
 
       <div class="ui-panel">
@@ -84,7 +95,7 @@
             </thead>
             <tbody>
               <tr v-for="p in hd.sanPhamChiTietInfos" :key="p.hoaDonChiTietId">
-                <td><img v-if="p.duongDan" :src="imageUrl(p.duongDan)" class="ui-thumb" alt="" /><div v-else class="ui-thumb"></div></td>
+                <td><img v-if="p.duongDan" :src="imageUrl(p.duongDan)" class="ui-thumb" alt="" @error="onInvoiceImageError" /><div v-else class="ui-thumb"></div></td>
                 <td>{{ p.maSanPham }}</td>
                 <td><strong>{{ p.maChiTietSanPham }}</strong></td>
                 <td>{{ p.tenSanPham }}<div class="ui-hint">{{ p.theLoai }} · {{ p.chatLieu }}</div></td>
@@ -118,6 +129,53 @@
     </template>
 
     <!-- ==================================================== -->
+    <!-- MODAL: GHI NHẬN VẬN ĐƠN                             -->
+    <!-- ==================================================== -->
+    <div v-if="showShippingModal" class="ui-modal-overlay">
+      <form class="ui-modal" @submit.prevent="submitShipping">
+        <div class="ui-modal-header">
+          <h3>Chọn hình thức giao hàng</h3>
+          <button type="button" class="ui-modal-close" @click="showShippingModal = false">&times;</button>
+        </div>
+        <div class="ui-modal-body">
+          <p class="ui-hint" style="margin-bottom:16px">Phí vận chuyển đã chốt khi thanh toán và không đổi khi chọn hãng. Với hãng ngoài, nhân viên cần tạo đơn gửi trực tiếp với hãng trước rồi nhập mã vận đơn vào đây. Hệ thống hiện chưa kết nối API điều phối hoặc tra cứu hành trình; khách hàng vẫn cần xác nhận đã nhận hàng để hoàn tất đơn.</p>
+          <div class="ui-field">
+            <label class="ui-label" for="shipping-carrier">Hình thức / đơn vị giao hàng <span class="req">*</span></label>
+            <select id="shipping-carrier" v-model="shippingCarrier" class="ui-select" required @change="handleShippingCarrierChange">
+              <option value="" disabled>Chọn hình thức giao hàng</option>
+              <option v-for="carrier in carrierOptions" :key="carrier.code" :value="carrier.code">{{ carrier.name }}</option>
+            </select>
+          </div>
+          <div v-if="shippingCarrier === 'KHAC'" class="ui-field" style="margin-top:14px">
+            <label class="ui-label" for="shipping-other-carrier">Tên hãng / đơn vị vận chuyển <span class="req">*</span></label>
+            <input id="shipping-other-carrier" v-model="shippingOtherCarrier" class="ui-input" maxlength="100" autocomplete="organization" placeholder="Ví dụ: Ninja Van, BEST Express..." required />
+          </div>
+          <p v-if="shippingCarrier === 'NOI_BO'" class="ui-hint" style="margin-top:12px">Giao nội bộ chỉ phù hợp đơn gần/trong tuyến cửa hàng; cần phân công người giao cụ thể.</p>
+          <p v-else-if="shippingCarrier" class="ui-hint" style="margin-top:12px">Dùng cho đơn ngoại thành hoặc ngoài tuyến giao gần: chọn hãng nhận gửi hàng và nhập mã vận đơn do hãng cấp. Không cần biết trước tài xế cụ thể nếu hãng chưa cung cấp thông tin.</p>
+          <div class="ui-field" style="margin-top:14px">
+            <label class="ui-label" for="shipping-tracking">Mã vận đơn <span class="req">*</span></label>
+            <div style="display:flex;gap:8px;align-items:center">
+              <input id="shipping-tracking" v-model="shippingTrackingCode" class="ui-input" maxlength="100" autocomplete="off" :placeholder="shippingCarrier === 'NOI_BO' ? 'Mã nội bộ (có thể tạo tự động)' : 'Nhập mã do đơn vị vận chuyển cung cấp'" required />
+              <button v-if="shippingCarrier === 'NOI_BO'" type="button" class="ui-btn" :disabled="busy" @click="generateInternalTrackingCode">Tạo mã tự động</button>
+            </div>
+          </div>
+          <div class="ui-field" style="margin-top:14px">
+            <label class="ui-label" for="shipping-shipper-name">{{ shippingCarrier === 'NOI_BO' ? 'Tên shipper nội bộ' : 'Tên người giao hàng (nếu hãng cung cấp)' }} <span v-if="shippingCarrier === 'NOI_BO'" class="req">*</span></label>
+            <input id="shipping-shipper-name" v-model="shippingShipperName" class="ui-input" maxlength="100" autocomplete="name" :placeholder="shippingCarrier === 'NOI_BO' ? 'Nhập người được phân công giao đơn' : 'Không bắt buộc với đơn vị vận chuyển ngoài'" :required="shippingCarrier === 'NOI_BO'" />
+          </div>
+          <div class="ui-field" style="margin-top:14px">
+            <label class="ui-label" for="shipping-shipper-phone">{{ shippingCarrier === 'NOI_BO' ? 'Số điện thoại shipper nội bộ' : 'Số điện thoại người giao hàng (nếu có)' }} <span v-if="shippingCarrier === 'NOI_BO'" class="req">*</span></label>
+            <input id="shipping-shipper-phone" v-model="shippingShipperPhone" class="ui-input" maxlength="30" inputmode="tel" autocomplete="tel" :placeholder="shippingCarrier === 'NOI_BO' ? 'Nhập số điện thoại liên hệ' : 'Không bắt buộc với đơn vị vận chuyển ngoài'" :required="shippingCarrier === 'NOI_BO'" />
+          </div>
+        </div>
+        <div class="ui-modal-footer">
+          <button type="button" class="ui-btn" @click="showShippingModal = false" :disabled="busy">Để sau</button>
+          <button type="submit" class="ui-btn primary" :disabled="busy">Lưu và chuyển trạng thái</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- ==================================================== -->
     <!-- MODAL 1: GIAO HÀNG THẤT BẠI                          -->
     <!-- ==================================================== -->
     <div v-if="showFailModal" class="ui-modal-overlay">
@@ -128,7 +186,7 @@
         </div>
         <div class="ui-modal-body">
           <p class="ui-hint" style="margin-bottom: 16px;">
-            Hàng chưa về kho; khi hàng về hãy bấm "Hoàn kho" để cộng lại tồn kho, hoặc chuyển giao lại.
+            Luồng tiếp nhận hàng hoàn đang tạm ẩn. Nếu ghi nhận giao thất bại, tồn kho chưa được cộng lại; chỉ tiếp tục nếu đơn sẽ được giao lại.
           </p>
           
           <div class="ui-field">
@@ -156,39 +214,6 @@
       </div>
     </div>
 
-    <!-- ==================================================== -->
-    <!-- MODAL 2: HOÀN KHO (MỚI)                              -->
-    <!-- ==================================================== -->
-    <div v-if="showRestockModal" class="ui-modal-overlay">
-      <div class="ui-modal">
-        <div class="ui-modal-header">
-          <h3>Hoàn kho đơn giao thất bại?</h3>
-          <button class="ui-modal-close" @click="showRestockModal = false">&times;</button>
-        </div>
-        <div class="ui-modal-body">
-          <p class="ui-hint" style="margin-bottom: 16px;">
-            Chỉ xác nhận khi hàng đã về đến kho. Tồn kho sẽ được cộng lại và số lượng đã bán được trừ đi.
-          </p>
-          
-          <!-- Hiển thị danh sách sản phẩm cần hoàn kho -->
-          <div class="ui-restock-list" style="background: #f9f9f9; padding: 12px; border-radius: 4px; margin-bottom: 16px; border: 1px solid var(--line);">
-            <div v-for="p in (hd?.sanPhamChiTietInfos || [])" :key="p.hoaDonChiTietId" style="font-size: 0.9rem; margin-bottom: 4px;">
-              {{ p.maChiTietSanPham }}: <strong style="color: #2b6cb0;">+{{ p.soLuong }}</strong>
-            </div>
-          </div>
-
-          <div class="ui-field">
-            <label class="ui-label">Ghi chú (Tùy chọn)</label>
-            <textarea v-model="restockNote" class="ui-textarea" rows="2" placeholder="VD: Hàng đã về kho nguyên vẹn..."></textarea>
-          </div>
-        </div>
-        <div class="ui-modal-footer">
-          <button class="ui-btn" @click="showRestockModal = false" :disabled="busy">Hủy bỏ</button>
-          <button class="ui-btn primary" @click="submitRestock" :disabled="busy">Hoàn kho</button>
-        </div>
-      </div>
-    </div>
-
   </div>
 </template>
 
@@ -199,31 +224,70 @@ import { useToast } from 'vue-toastification'
 import authService from '@/services/authService.js'
 import { useConfirm } from '@/composables/useConfirm.js'
 import {
-  getHoaDonDetail, updateHoaDonStatus, cancelHoaDon, confirmReturnHoaDon, rejectReturnHoaDon, markDeliveryFailed, restockFailedDelivery
+  getHoaDonDetail, updateHoaDonStatus, cancelHoaDon, markDeliveryFailed
 } from '@/services/api/APIHoaDon/HoaDonChiTietAPI.js'
 import { downloadInvoicePDF } from '@/services/api/APIHoaDon/HoaDonAPI.js'
 import {
   STATUS_FLOW, getStatusName, getNextStatus, isStockDeducted, normalizeLoaiDon,
-  canCancelOrder, canConfirmReturn, canRejectReturn, canMarkDeliveryFailed, canRestock
+  canCancelOrder, canMarkDeliveryFailed
 } from '@/services/hoaDonService/hoaDonStatus.js'
 import { errorMessage, formatDate, formatMoney, imageUrl } from '@/services/api/productAPI.js'
+import { getShippingCarrierLabel } from '@/utils/shippingCarrier.js'
+
+const carrierOptions = [
+  { code: 'GHN', name: 'Giao Hàng Nhanh (GHN)' },
+  { code: 'GHTK', name: 'Giao Hàng Tiết Kiệm (GHTK)' },
+  { code: 'VIETTEL_POST', name: 'Viettel Post' },
+  { code: 'SPX', name: 'SPX Express' },
+  { code: 'NOI_BO', name: 'Giao hàng nội bộ (gần / trong tuyến)' },
+  { code: 'KHAC', name: 'Hãng vận chuyển khác...' }
+]
+const shippingCarrierLabel = getShippingCarrierLabel
+const normalizeCarrierCode = (value) => {
+  const key = String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '')
+  const aliases = {
+    GIAO_HANG_NHANH: 'GHN',
+    GIAO_HANG_TIET_KIEM: 'GHTK',
+    VIETTEL_POST: 'VIETTEL_POST',
+    SPX_EXPRESS: 'SPX',
+    GIAO_HANG_NOI_BO: 'NOI_BO'
+  }
+  const code = aliases[key] || key
+  if (carrierOptions.some((carrier) => carrier.code === code)) return code
+  return String(value || '').trim() ? 'KHAC' : ''
+}
 
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const { confirm } = useConfirm()
 const nhanVienId = authService.getNhanVienId()
+const isAdmin = authService.isAdmin()
 
 const hd = ref(null)
 const loading = ref(true)
 const error = ref('')
 const busy = ref(false)
+const showShippingModal = ref(false)
+const shippingCarrier = ref('')
+const previousShippingCarrier = ref('')
+const shippingOtherCarrier = ref('')
+const shippingTrackingCode = ref('')
+const shippingShipperName = ref('')
+const shippingShipperPhone = ref('')
+const generatedInternalTrackingCode = ref('')
+const shippingTargetStatus = ref(null)
 
 const isTaiQuay = computed(() => normalizeLoaiDon(hd.value?.loaiDon) === 'Tại quầy')
 const nextStatus = computed(() => getNextStatus(hd.value?.trangThai))
 const steps = STATUS_FLOW
 const history = computed(() => [...(hd.value?.lichSuHoaDonInfos || [])].sort((a, b) => new Date(a.thoiGian) - new Date(b.thoiGian)))
 const lyDoGanNhat = computed(() => [...history.value].reverse().find((h) => h.ghiChu)?.ghiChu || '')
+
+const onInvoiceImageError = (event) => {
+  const fallback = '/placeholder-product.svg'
+  if (event.target.getAttribute('src') !== fallback) event.target.src = fallback
+}
 
 const stepDone = (s) => {
   const cur = Number(hd.value.trangThai)
@@ -260,7 +324,84 @@ const advance = async () => {
     confirmText: 'Xác nhận'
   })
   if (!ok) return
+  if (Number(to) === 4) {
+    const savedCarrier = String(hd.value.donViVanChuyen || '').trim()
+    shippingCarrier.value = normalizeCarrierCode(savedCarrier)
+    previousShippingCarrier.value = shippingCarrier.value
+    shippingOtherCarrier.value = shippingCarrier.value === 'KHAC' && savedCarrier.toUpperCase() !== 'KHAC' ? savedCarrier : ''
+    shippingTrackingCode.value = hd.value.maVanDon || ''
+    generatedInternalTrackingCode.value = ''
+    shippingShipperName.value = hd.value.tenShipper || ''
+    shippingShipperPhone.value = hd.value.sdtShipper || ''
+    if (shippingCarrier.value === 'NOI_BO' && !shippingTrackingCode.value) generateInternalTrackingCode()
+    shippingTargetStatus.value = to
+    showShippingModal.value = true
+    return
+  }
   run(() => updateHoaDonStatus(hd.value.id, to, nhanVienId), `Đã chuyển sang "${getStatusName(to)}"`)
+}
+
+const generateInternalTrackingCode = () => {
+  const invoiceReference = String(hd.value?.maHoaDon || `HD${String(hd.value?.id || '').padStart(6, '0')}`)
+    .replace(/[^A-Za-z0-9]/g, '')
+    .toUpperCase()
+  const code = `NB-${invoiceReference}`
+  shippingTrackingCode.value = code
+  generatedInternalTrackingCode.value = code
+}
+
+const handleShippingCarrierChange = () => {
+  if (previousShippingCarrier.value !== shippingCarrier.value) {
+    // A tracking code belongs to one carrier; don't accidentally reuse it after changing providers.
+    shippingTrackingCode.value = ''
+    generatedInternalTrackingCode.value = ''
+  }
+  if (shippingCarrier.value === 'NOI_BO') {
+    generateInternalTrackingCode()
+  }
+  previousShippingCarrier.value = shippingCarrier.value
+}
+
+const submitShipping = async () => {
+  const carrier = shippingCarrier.value === 'KHAC'
+    ? shippingOtherCarrier.value.trim().replace(/\s+/g, ' ')
+    : shippingCarrier.value.trim()
+  const trackingCode = shippingTrackingCode.value.trim()
+  if (!carrier || !trackingCode) {
+    toast.error(shippingCarrier.value === 'KHAC' && !carrier
+      ? 'Vui lòng nhập tên đơn vị vận chuyển'
+      : 'Vui lòng chọn đơn vị vận chuyển và nhập mã vận đơn')
+    return
+  }
+  if (carrier.length > 100 || trackingCode.length > 100) {
+    toast.error('Mã vận đơn không được vượt quá 100 ký tự')
+    return
+  }
+  const shipperName = shippingShipperName.value.trim()
+  const shipperPhone = shippingShipperPhone.value.trim()
+  if (shippingCarrier.value === 'NOI_BO' && (!shipperName || !shipperPhone)) {
+    toast.error('Giao hàng nội bộ cần có tên và số điện thoại shipper được phân công')
+    return
+  }
+  if (shipperName.length > 100 || shipperPhone.length > 30) {
+    toast.error('Tên shipper tối đa 100 ký tự, số điện thoại tối đa 30 ký tự')
+    return
+  }
+  if (shipperPhone && !/^(?:0\d{9}|\+?84\d{9})$/.test(shipperPhone.replace(/[\s().-]/g, ''))) {
+    toast.error('Số điện thoại shipper không hợp lệ')
+    return
+  }
+  const to = shippingTargetStatus.value
+  showShippingModal.value = false
+  await run(
+    () => updateHoaDonStatus(hd.value.id, to, nhanVienId, null, {
+      donViVanChuyen: carrier,
+      maVanDon: trackingCode,
+      tenShipper: shipperName,
+      sdtShipper: shipperPhone
+    }),
+    `Đã lưu vận đơn và chuyển sang "${getStatusName(to)}"`
+  )
 }
 
 // ==========================================
@@ -305,32 +446,6 @@ const submitFailDelivery = async () => {
 }
 
 // ==========================================
-// LOGIC XỬ LÝ MODAL HOÀN KHO (MỚI)
-// ==========================================
-const showRestockModal = ref(false)
-const restockNote = ref('')
-
-const openRestock = () => {
-  restockNote.value = ''
-  showRestockModal.value = true
-}
-
-const submitRestock = async () => {
-  showRestockModal.value = false
-  busy.value = true
-  try {
-    // Gọi API hoàn kho, truyền thêm ghi chú
-    await restockFailedDelivery(hd.value.id, nhanVienId, restockNote.value.trim())
-    toast.success('Đã hoàn kho thành công')
-    await load()
-  } catch (e) {
-    toast.error(errorMessage(e))
-  } finally {
-    busy.value = false
-  }
-}
-
-// ==========================================
 // CÁC HÀM KHÁC
 // ==========================================
 const cancel = async () => {
@@ -341,18 +456,6 @@ const cancel = async () => {
   })
   if (!lyDo) return
   run(() => cancelHoaDon(hd.value.id, nhanVienId, lyDo), 'Đã hủy đơn hàng')
-}
-
-const confirmReturn = async () => {
-  const ok = await confirm({ title: 'Xác nhận đã nhận hàng hoàn?', message: 'Tồn kho sẽ được cộng lại ngay.', confirmText: 'Xác nhận', tone: 'warning' })
-  if (!ok) return
-  run(() => confirmReturnHoaDon(hd.value.id, nhanVienId), 'Đã xác nhận hoàn hàng')
-}
-
-const rejectReturn = async () => {
-  const lyDo = await confirm({ title: 'Từ chối yêu cầu hoàn hàng?', requireReason: true, reasonLabel: 'Lý do từ chối', confirmText: 'Từ chối' })
-  if (!lyDo) return
-  run(() => rejectReturnHoaDon(hd.value.id, nhanVienId, lyDo), 'Đã từ chối hoàn hàng')
 }
 
 const printPdf = async () => {
@@ -369,6 +472,7 @@ onMounted(load)
 </script>
 
 <style scoped>
+.invoice-status.ui-badge.on { background: #2563eb; border-color: #2563eb; color: #fff; }
 .steps { display: flex; gap: 0; }
 .step { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-top: 8px; border-top: 3px solid var(--line); }
 .step.done { border-top-color: var(--accent); }
@@ -449,7 +553,7 @@ onMounted(load)
   color: red;
 }
 
-.ui-select, .ui-textarea {
+.ui-select, .ui-textarea, .ui-input {
   width: 100%;
   padding: 10px;
   border: 1px solid var(--line);
@@ -459,8 +563,14 @@ onMounted(load)
   font-family: inherit;
 }
 
-.ui-select:focus, .ui-textarea:focus {
+.ui-select:focus, .ui-textarea:focus, .ui-input:focus {
   border-color: var(--accent);
+}
+.shipping-panel .ui-dl dd { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .ui-modal-overlay { padding: 12px; }
+  .ui-modal { max-height: calc(100dvh - 24px); overflow-y: auto; }
+  .ui-modal-footer { flex-wrap: wrap; }
 }
 
 .ui-btn.danger {
@@ -479,5 +589,9 @@ onMounted(load)
 }
 .ui-btn.warning:hover {
   background: #dd6b20;
+}
+.ui-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 </style>

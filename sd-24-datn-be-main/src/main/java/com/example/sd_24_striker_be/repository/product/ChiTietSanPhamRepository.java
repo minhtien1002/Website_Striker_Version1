@@ -12,6 +12,34 @@ import java.util.List;
 
 public interface ChiTietSanPhamRepository extends JpaRepository<ChiTietSanPham, Integer> {
 
+    /** Atomic stock claim shared by POS and online confirmation. */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE ChiTietSanPham ct SET ct.soLuongTonKho = ct.soLuongTonKho - :quantity, " +
+           "ct.soLuongDaBan = COALESCE(ct.soLuongDaBan, 0) + :quantity " +
+           "WHERE ct.id = :id AND ct.soLuongTonKho >= :quantity")
+    int deductStockIfAvailable(@Param("id") Integer id, @Param("quantity") Integer quantity);
+
+    /** Atomic reversal so concurrent returns cannot overwrite each other. */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE ChiTietSanPham ct SET ct.soLuongTonKho = ct.soLuongTonKho + :quantity, " +
+           "ct.soLuongDaBan = CASE WHEN COALESCE(ct.soLuongDaBan, 0) >= :quantity " +
+           "THEN ct.soLuongDaBan - :quantity ELSE 0 END WHERE ct.id = :id")
+    int restoreStock(@Param("id") Integer id, @Param("quantity") Integer quantity);
+
+    /** A POS cart reserves available stock but has not sold it yet. */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE ChiTietSanPham ct SET ct.soLuongTonKho = ct.soLuongTonKho - :quantity " +
+           "WHERE ct.id = :id AND ct.soLuongTonKho >= :quantity")
+    int reserveStockIfAvailable(@Param("id") Integer id, @Param("quantity") Integer quantity);
+
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE ChiTietSanPham ct SET ct.soLuongTonKho = ct.soLuongTonKho + :quantity WHERE ct.id = :id")
+    int releaseReservedStock(@Param("id") Integer id, @Param("quantity") Integer quantity);
+
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE ChiTietSanPham ct SET ct.soLuongDaBan = COALESCE(ct.soLuongDaBan, 0) + :quantity WHERE ct.id = :id")
+    int recordReservedSale(@Param("id") Integer id, @Param("quantity") Integer quantity);
+
     String FETCH = "LEFT JOIN FETCH ctsp.idSanPham sp " +
                    "LEFT JOIN FETCH sp.idDanhMuc " +
                    "LEFT JOIN FETCH sp.idThuongHieu " +
@@ -60,6 +88,16 @@ public interface ChiTietSanPhamRepository extends JpaRepository<ChiTietSanPham, 
                                            @Param("minPrice") Double minPrice,
                                            @Param("maxPrice") Double maxPrice,
                                            Pageable pageable);
+
+    /** Low-stock dashboard rows/count only for active variants of active products. */
+    @Query(value = "SELECT ctsp FROM ChiTietSanPham ctsp " + FETCH +
+           "WHERE COALESCE(ctsp.deleted, false) = false AND COALESCE(sp.deleted, false) = false " +
+           "AND COALESCE(ctsp.soLuongTonKho, 0) <= :threshold " +
+           "ORDER BY COALESCE(ctsp.soLuongTonKho, 0) ASC, ctsp.id ASC",
+           countQuery = "SELECT COUNT(ctsp) FROM ChiTietSanPham ctsp JOIN ctsp.idSanPham sp " +
+           "WHERE COALESCE(ctsp.deleted, false) = false AND COALESCE(sp.deleted, false) = false " +
+           "AND COALESCE(ctsp.soLuongTonKho, 0) <= :threshold")
+    Page<ChiTietSanPham> findLowStockActiveVariants(@Param("threshold") int threshold, Pageable pageable);
 
     @Query("SELECT COUNT(ctsp) FROM ChiTietSanPham ctsp WHERE ctsp.idSanPham.id = :productId " +
            "AND ctsp.idMauSac.id = :colorId AND ctsp.idKichCo.id = :sizeId AND (:excludeId IS NULL OR ctsp.id <> :excludeId)")

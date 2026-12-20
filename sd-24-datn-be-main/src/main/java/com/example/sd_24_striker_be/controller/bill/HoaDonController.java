@@ -1,6 +1,7 @@
 package com.example.sd_24_striker_be.controller.bill;
 
 import java.math.BigDecimal;
+import com.example.sd_24_striker_be.common.bill.HoaDonStatus;
 import com.example.sd_24_striker_be.dto.bill.response.HoaDonDTOResponse;
 import com.example.sd_24_striker_be.dto.bill.response.HoaDonDetailResponse;
 import com.example.sd_24_striker_be.service.bill.HoaDonService;
@@ -110,9 +111,16 @@ public class HoaDonController {
             @PathVariable Integer id,
             @RequestParam Short trangThai,
             @RequestParam(required = false) Integer idNhanVien,
-            @RequestParam(required = false) String ghiChu) {
+            @RequestParam(required = false) String ghiChu,
+            @RequestParam(required = false) String donViVanChuyen,
+            @RequestParam(required = false) String maVanDon,
+            @RequestParam(required = false) String tenShipper,
+            @RequestParam(required = false) String sdtShipper) {
         try {
-            HoaDonDTOResponse response = hoaDonService.updateHoaDonStatusWithNote(id, trangThai, idNhanVien, ghiChu);
+            HoaDonDTOResponse response = Short.valueOf(HoaDonStatus.DANG_VAN_CHUYEN).equals(trangThai)
+                    ? hoaDonService.updateHoaDonStatusWithShipping(id, trangThai, idNhanVien, ghiChu,
+                    donViVanChuyen, maVanDon, tenShipper, sdtShipper)
+                    : hoaDonService.updateHoaDonStatusWithNote(id, trangThai, idNhanVien, ghiChu);
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
@@ -248,8 +256,13 @@ public class HoaDonController {
     }
 
     @GetMapping("/{id}/pdf")
-    public ResponseEntity<byte[]> inHoaDon(@PathVariable Integer id) throws Exception {
+    public ResponseEntity<?> inHoaDon(@PathVariable Integer id) throws Exception {
         HoaDonDetailResponse hoaDon = hoaDonService.getHoaDonDetail(id);
+        if (Short.valueOf(HoaDonStatus.HOA_DON_CHO).equals(hoaDon.getTrangThai())) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .contentType(MediaType.TEXT_PLAIN)
+                    .body("Hóa đơn đang chờ thanh toán, chưa thể in hóa đơn.");
+        }
         byte[] pdfBytes = inHoaDonService.generateHoaDonPdf(hoaDon);
 
         HttpHeaders headers = new HttpHeaders();

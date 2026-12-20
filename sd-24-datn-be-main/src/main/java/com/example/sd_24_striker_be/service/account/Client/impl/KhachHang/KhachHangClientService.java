@@ -1,32 +1,41 @@
 package com.example.sd_24_striker_be.service.account.Client.impl.KhachHang;
 
 import com.example.sd_24_striker_be.dto.account.request.KhachHang.DiaChiKhachHangRequest;
+import com.example.sd_24_striker_be.dto.account.request.KhachHang.KhachHangProfileUpdateRequest;
 import com.example.sd_24_striker_be.dto.account.response.KhachHang.DiaChiKhachHangResponse;
 import com.example.sd_24_striker_be.dto.account.response.KhachHang.KhachHangProfileResponse;
 import com.example.sd_24_striker_be.dto.account.response.KhachHang.OrderHistoryResponse;
 import com.example.sd_24_striker_be.dto.account.response.KhachHang.OrderItemResponse;
 import com.example.sd_24_striker_be.dto.bill.response.HoaDonDTOResponse;
 import com.example.sd_24_striker_be.dto.statistics.KhachHangOverviewResponse;
+import com.example.sd_24_striker_be.common.bill.HoaDonStatus;
 import com.example.sd_24_striker_be.modal.account.DiaChiKhachHang;
 import com.example.sd_24_striker_be.modal.account.KhachHang;
 import com.example.sd_24_striker_be.modal.account.TaiKhoan;
 import com.example.sd_24_striker_be.modal.bill.HoaDon;
 import com.example.sd_24_striker_be.modal.bill.HoaDonChiTiet;
+import com.example.sd_24_striker_be.modal.bill.LichSuHoaDon;
 import com.example.sd_24_striker_be.modal.product.ChiTietSanPham;
 import com.example.sd_24_striker_be.modal.product.SanPham;
 import com.example.sd_24_striker_be.repository.account.DiaChiKhachHangRepository;
 import com.example.sd_24_striker_be.repository.account.KhachHang.KhachHangRepository;
+import com.example.sd_24_striker_be.repository.account.TaiKhoanRepository;
 import com.example.sd_24_striker_be.repository.bill.HoaDonRepository;
 import com.example.sd_24_striker_be.repository.bill.HoaDonChiTietRepository;
+import com.example.sd_24_striker_be.repository.bill.LichSuHoaDonRepository;
 import com.example.sd_24_striker_be.service.bill.HoaDonService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.regex.Pattern;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -38,6 +47,9 @@ public class KhachHangClientService {
     private KhachHangRepository khachHangRepository;
 
     @Autowired
+    private TaiKhoanRepository taiKhoanRepository;
+
+    @Autowired
     private DiaChiKhachHangRepository diaChiKhachHangRepository;
 
     @Autowired
@@ -47,15 +59,17 @@ public class KhachHangClientService {
     private HoaDonChiTietRepository hoaDonChiTietRepository;
 
     @Autowired
+    private LichSuHoaDonRepository lichSuHoaDonRepository;
+
+    @Autowired
     private HoaDonService hoaDonService;
 
     /**
-     * Khách hàng tự hủy đơn hàng của chính mình (chỉ khi đơn chưa giao cho đơn vị vận chuyển).
+     * Khách hàng tự hủy đơn hàng của chính mình khi còn chờ cửa hàng xác nhận.
      */
     public HoaDonDTOResponse cancelOrder(TaiKhoan taiKhoan, String orderMa, String lyDo) {
         KhachHang khachHang = resolveKhachHang(taiKhoan);
-        HoaDon order = hoaDonRepository.findByMaAndIdKhachHang(orderMa, khachHang)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng với mã: " + orderMa));
+        HoaDon order = findOwnedOrClaimableGuestOrder(taiKhoan, khachHang, orderMa);
         return hoaDonService.cancelOrder(order.getId(), null, khachHang.getId(), lyDo);
     }
 
@@ -65,9 +79,42 @@ public class KhachHangClientService {
      */
     public HoaDonDTOResponse requestReturn(TaiKhoan taiKhoan, String orderMa, String lyDo) {
         KhachHang khachHang = resolveKhachHang(taiKhoan);
-        HoaDon order = hoaDonRepository.findByMaAndIdKhachHang(orderMa, khachHang)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng với mã: " + orderMa));
+        HoaDon order = findOwnedOrClaimableGuestOrder(taiKhoan, khachHang, orderMa);
         return hoaDonService.requestReturn(order.getId(), khachHang.getId(), lyDo);
+    }
+
+    /** Khách xác nhận đã nhận đơn đang vận chuyển. */
+    public HoaDonDTOResponse confirmDeliveryReceived(TaiKhoan taiKhoan, String orderMa) {
+        KhachHang khachHang = resolveKhachHang(taiKhoan);
+        HoaDon order = findOwnedOrClaimableGuestOrder(taiKhoan, khachHang, orderMa);
+        return hoaDonService.confirmDeliveryReceived(order.getId(), khachHang.getId());
+    }
+
+    /**
+     * Claim legacy guest invoices only after the authenticated account's email and phone both
+     * match the immutable checkout contact details. This allows return/delivery actions while
+     * keeping an invoice from being claimed using only a public order code.
+     */
+    private HoaDon findOwnedOrClaimableGuestOrder(TaiKhoan taiKhoan, KhachHang khachHang, String orderMa) {
+        Optional<HoaDon> owned = hoaDonRepository.findByMaAndIdKhachHang(orderMa, khachHang);
+        if (owned.isPresent()) return owned.get();
+
+        TaiKhoan account = khachHang.getTaiKhoan() != null ? khachHang.getTaiKhoan() : taiKhoan;
+        String email = account.getEmail();
+        String phone = account.getSoDienThoai();
+        if (email == null || email.isBlank() || phone == null || phone.isBlank()) {
+            throw new RuntimeException("Không tìm thấy đơn hàng với mã: " + orderMa);
+        }
+
+        HoaDon guestOrder = hoaDonRepository.findGuestOrdersByContact(
+                        KhachHangRepository.MA_KHACH_LE, email, phone)
+                .stream()
+                .filter(order -> orderMa.equals(order.getMa()))
+                .findFirst()
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng với mã: " + orderMa));
+
+        guestOrder.setIdKhachHang(khachHang);
+        return hoaDonRepository.save(guestOrder);
     }
 
     private KhachHang resolveKhachHang(TaiKhoan taiKhoan) {
@@ -80,6 +127,53 @@ public class KhachHangClientService {
     /**
      * Get customer profile by account
      */
+    public KhachHangProfileResponse updateCustomerProfile(TaiKhoan taiKhoan, KhachHangProfileUpdateRequest request) {
+        if (request == null) throw new IllegalArgumentException("Thiếu thông tin hồ sơ cần cập nhật");
+
+        String name = request.getTen() == null ? "" : request.getTen().trim();
+        String email = request.getEmail() == null ? "" : request.getEmail().trim();
+        String phone = request.getSoDienThoai() == null ? "" : request.getSoDienThoai().trim();
+        String cccd = request.getCccd() == null ? "" : request.getCccd().trim();
+
+        if (name.isBlank()) throw new IllegalArgumentException("Họ và tên không được để trống");
+        if (!Pattern.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", email)) {
+            throw new IllegalArgumentException("Email không hợp lệ");
+        }
+        if (!Pattern.matches("^0\\d{9}$", phone)) {
+            throw new IllegalArgumentException("Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0");
+        }
+        if (taiKhoanRepository.existsByEmailAndIdNot(email, taiKhoan.getId())) {
+            throw new IllegalArgumentException("Email này đã được sử dụng bởi tài khoản khác");
+        }
+        if (taiKhoanRepository.existsBySoDienThoaiAndIdNot(phone, taiKhoan.getId())) {
+            throw new IllegalArgumentException("Số điện thoại này đã được sử dụng bởi tài khoản khác");
+        }
+        if (!cccd.isEmpty() && !Pattern.matches("^\\d{9,12}$", cccd)) {
+            throw new IllegalArgumentException("CCCD/CMND phải gồm từ 9 đến 12 chữ số");
+        }
+        Short gender = request.getGioiTinh();
+        if (gender != null && gender != 0 && gender != 1 && gender != 2) {
+            throw new IllegalArgumentException("Giới tính không hợp lệ");
+        }
+        LocalDate birthDate = request.getNgaySinh();
+        if (birthDate != null && birthDate.isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("Ngày sinh không thể ở trong tương lai");
+        }
+
+        KhachHang customer = resolveKhachHang(taiKhoan);
+        taiKhoan.setEmail(email);
+        taiKhoan.setSoDienThoai(phone);
+        customer.setTen(name);
+        customer.setGioiTinh(gender);
+        customer.setNgaySinh(birthDate == null ? null : java.sql.Date.valueOf(birthDate));
+        customer.setCccd(cccd.isEmpty() ? null : cccd);
+        customer.setUpdatedAt(Instant.now());
+
+        taiKhoanRepository.save(taiKhoan);
+        khachHangRepository.save(customer);
+        return getCustomerProfile(taiKhoan);
+    }
+
     public KhachHangProfileResponse getCustomerProfile(TaiKhoan taiKhoan) {
         Optional<KhachHang> khachHangOpt = khachHangRepository.findByTaiKhoan(taiKhoan);
 
@@ -149,6 +243,9 @@ public class KhachHangClientService {
      */
     public List<DiaChiKhachHangResponse> getCustomerAddresses(TaiKhoan taiKhoan) {
         Optional<KhachHang> khachHangOpt = khachHangRepository.findByTaiKhoan(taiKhoan);
+        if (khachHangOpt.isEmpty()) {
+            khachHangOpt = khachHangRepository.findByTaiKhoanId(taiKhoan.getId());
+        }
 
         if (khachHangOpt.isEmpty()) {
             throw new RuntimeException("Không tìm thấy thông tin khách hàng");
@@ -211,9 +308,11 @@ public class KhachHangClientService {
         KhachHang khachHang = khachHangOpt.get();
         validateDiaChiRequest(request);
 
-        // If setting as default, remove default from other addresses
-        if (request.getMacDinh() != null && request.getMacDinh()) {
-            List<DiaChiKhachHang> existingAddresses = diaChiKhachHangRepository.findByKhachHangId(khachHang.getId());
+        List<DiaChiKhachHang> existingAddresses = diaChiKhachHangRepository.findByKhachHangId(khachHang.getId());
+        boolean setAsDefault = Boolean.TRUE.equals(request.getMacDinh()) || existingAddresses.isEmpty();
+
+        // Nếu đây là địa chỉ đầu tiên thì tự đặt mặc định kể cả checkbox chưa được bật.
+        if (setAsDefault) {
             existingAddresses.forEach(addr -> {
                 addr.setMacDinh(false);
                 diaChiKhachHangRepository.save(addr);
@@ -227,13 +326,14 @@ public class KhachHangClientService {
                 .idKhachHang(khachHang)
                 .ma(addressCode)
                 .thanhPho(request.getThanhPho())
-                .quan(request.getQuan())
+                // Cột quan trong database hiện vẫn NOT NULL, dù giao diện chỉ dùng 2 cấp.
+                .quan(request.getQuan() != null ? request.getQuan().trim() : "")
                 .phuong(request.getPhuong())
                 .diaChiCuThe(request.getDiaChiCuThe())
                 // BỔ SUNG: Phải lưu Tên và SĐT vào Database thay vì chỉ set ở Response
                 .tenNguoiNhan(request.getTenNguoiNhan() != null ? request.getTenNguoiNhan() : khachHang.getTen())
                 .soDienThoai(request.getSoDienThoai() != null ? request.getSoDienThoai() : (khachHang.getTaiKhoan() != null ? khachHang.getTaiKhoan().getSoDienThoai() : ""))
-                .macDinh(request.getMacDinh() != null ? request.getMacDinh() : false)
+                .macDinh(setAsDefault)
                 .deleted(false)
                 .build();
 
@@ -287,7 +387,7 @@ public class KhachHangClientService {
 
         // Update address
         address.setThanhPho(request.getThanhPho());
-        address.setQuan(request.getQuan());
+        address.setQuan(request.getQuan() != null ? request.getQuan().trim() : "");
         address.setPhuong(request.getPhuong());
         address.setDiaChiCuThe(request.getDiaChiCuThe());
         // BỔ SUNG: Cập nhật lại Tên và SĐT mới vào Database
@@ -329,7 +429,8 @@ public class KhachHangClientService {
         KhachHang khachHang = khachHangOpt.get();
 
         Optional<DiaChiKhachHang> addressOpt = diaChiKhachHangRepository.findById(addressId);
-        if (addressOpt.isEmpty() || !addressOpt.get().getIdKhachHang().getId().equals(khachHang.getId())) {
+        if (addressOpt.isEmpty() || Boolean.TRUE.equals(addressOpt.get().getDeleted())
+                || !addressOpt.get().getIdKhachHang().getId().equals(khachHang.getId())) {
             throw new RuntimeException("Không tìm thấy địa chỉ hoặc không có quyền truy cập");
         }
 
@@ -357,6 +458,9 @@ public class KhachHangClientService {
      */
     public void setDefaultAddress(TaiKhoan taiKhoan, Integer addressId) {
         Optional<KhachHang> khachHangOpt = khachHangRepository.findByTaiKhoan(taiKhoan);
+        if (khachHangOpt.isEmpty()) {
+            khachHangOpt = khachHangRepository.findByTaiKhoanId(taiKhoan.getId());
+        }
 
         if (khachHangOpt.isEmpty()) {
             throw new RuntimeException("Không tìm thấy thông tin khách hàng");
@@ -365,7 +469,8 @@ public class KhachHangClientService {
         KhachHang khachHang = khachHangOpt.get();
 
         Optional<DiaChiKhachHang> addressOpt = diaChiKhachHangRepository.findById(addressId);
-        if (addressOpt.isEmpty() || !addressOpt.get().getIdKhachHang().getId().equals(khachHang.getId())) {
+        if (addressOpt.isEmpty() || Boolean.TRUE.equals(addressOpt.get().getDeleted())
+                || !addressOpt.get().getIdKhachHang().getId().equals(khachHang.getId())) {
             throw new RuntimeException("Không tìm thấy địa chỉ hoặc không có quyền truy cập");
         }
 
@@ -394,16 +499,32 @@ public class KhachHangClientService {
 
         KhachHang khachHang = khachHangOpt.get();
 
-        Page<HoaDon> orders = hoaDonRepository.findByIdKhachHangOrderByCreatedAtDesc(khachHang, pageable);
+        List<HoaDon> orders = new ArrayList<>(hoaDonRepository.findByIdKhachHang(khachHang));
+        TaiKhoan account = khachHang.getTaiKhoan() != null ? khachHang.getTaiKhoan() : taiKhoan;
+        if (account.getEmail() != null && !account.getEmail().isBlank()
+                && account.getSoDienThoai() != null && !account.getSoDienThoai().isBlank()) {
+            Set<Integer> knownIds = orders.stream().map(HoaDon::getId).collect(Collectors.toSet());
+            hoaDonRepository.findGuestOrdersByContact(
+                            KhachHangRepository.MA_KHACH_LE, account.getEmail(), account.getSoDienThoai())
+                    .stream()
+                    .filter(order -> knownIds.add(order.getId()))
+                    .forEach(orders::add);
+        }
+        orders.sort(Comparator.comparing(HoaDon::getCreatedAt,
+                Comparator.nullsLast(Comparator.naturalOrder())).reversed());
+
+        int start = (int) Math.min(pageable.getOffset(), orders.size());
+        int end = Math.min(start + pageable.getPageSize(), orders.size());
+        Page<HoaDon> orderPage = new PageImpl<>(orders.subList(start, end), pageable, orders.size());
 
         // Convert HoaDon entities to DTOs to avoid circular reference
-        Page<OrderHistoryResponse> orderDTOs = orders.map(order -> {
+        Page<OrderHistoryResponse> orderDTOs = orderPage.map(order -> {
             // Load order items for each order
             List<OrderItemResponse> items = hoaDonChiTietRepository.findByHoaDonId(order.getId()).stream()
                     .map(this::toOrderItemResponse)
                     .collect(Collectors.toList());
 
-            return new OrderHistoryResponse(
+            OrderHistoryResponse orderResponse = new OrderHistoryResponse(
                     order.getId(),
                     order.getMa(),
                     order.getTenKhachHang(),
@@ -418,9 +539,14 @@ public class KhachHangClientService {
                     order.getLoaiDon(),
                     order.getPhiVanChuyen(),
                     order.getGhiChu(),
-                    null, // maVanDon - not available in HoaDon entity
+                    order.getMaVanDon(),
                     items // Add the loaded items
             );
+            orderResponse.setDonViVanChuyen(order.getDonViVanChuyen());
+            orderResponse.setTenShipper(order.getTenShipper());
+            orderResponse.setSdtShipper(order.getSdtShipper());
+            orderResponse.setPhuongThucThanhToan(getPaymentMethodLabel(order));
+            return orderResponse;
         });
 
         return orderDTOs;
@@ -444,12 +570,32 @@ public class KhachHangClientService {
         KhachHang khachHang = khachHangOpt.get();
 
         // Get order statistics
-        List<HoaDon> allOrders = hoaDonRepository.findByIdKhachHang(khachHang);
+        List<HoaDon> allOrders = hoaDonRepository.findByIdKhachHang(khachHang).stream()
+                // Hóa đơn chờ/giỏ hàng chưa checkout không phải đơn hàng của khách.
+                .filter(order -> !Boolean.TRUE.equals(order.getDeleted()))
+                .filter(order -> order.getTrangThai() != null && order.getTrangThai() != 0)
+                .toList();
 
         long totalOrders = allOrders.size();
-        long completedOrders = allOrders.stream().filter(order -> order.getTrangThai() == 5).count();
-        long processingOrders = allOrders.stream().filter(order -> order.getTrangThai() >= 1 && order.getTrangThai() <= 4).count();
-        long cancelledOrders = allOrders.stream().filter(order -> order.getTrangThai() == 6).count();
+        long completedOrders = allOrders.stream()
+                .filter(order -> order.getTrangThai() == HoaDonStatus.DA_HOAN_THANH).count();
+        long processingOrders = allOrders.stream().filter(order -> {
+            Short status = order.getTrangThai();
+            return status == HoaDonStatus.CHO_XAC_NHAN
+                    || status == HoaDonStatus.DA_XAC_NHAN
+                    || status == HoaDonStatus.CHO_VAN_CHUYEN
+                    || status == HoaDonStatus.DANG_VAN_CHUYEN;
+        }).count();
+        long cancelledOrders = allOrders.stream()
+                .filter(order -> order.getTrangThai() == HoaDonStatus.DA_HUY).count();
+        long returnedOrders = allOrders.stream().filter(order -> {
+            Short status = order.getTrangThai();
+            return status == HoaDonStatus.YEU_CAU_HOAN_HANG || status == HoaDonStatus.DA_HOAN_HANG;
+        }).count();
+        long exceptionOrders = allOrders.stream().filter(order -> {
+            Short status = order.getTrangThai();
+            return status == HoaDonStatus.GIAO_THAT_BAI || status == HoaDonStatus.HOAN_KHO;
+        }).count();
 
         // Calculate financial statistics
         BigDecimal totalSpent = allOrders.stream()
@@ -462,7 +608,7 @@ public class KhachHangClientService {
 
         // Get last order info
         Optional<HoaDon> lastOrder = allOrders.stream()
-                .max((o1, o2) -> o1.getCreatedAt().compareTo(o2.getCreatedAt()));
+                .max(Comparator.comparing(HoaDon::getCreatedAt, Comparator.nullsFirst(Comparator.naturalOrder())));
 
         String lastOrderDate = null;
         String lastOrderStatus = null;
@@ -480,6 +626,8 @@ public class KhachHangClientService {
         response.setCompletedOrders(completedOrders);
         response.setProcessingOrders(processingOrders);
         response.setCancelledOrders(cancelledOrders);
+        response.setReturnedOrders(returnedOrders);
+        response.setExceptionOrders(exceptionOrders);
         response.setTotalSpent(totalSpent);
         response.setAverageOrderValue(averageOrderValue);
         response.setCustomerName(khachHang.getTen());
@@ -512,6 +660,15 @@ public class KhachHangClientService {
 
         // Find order by order code and customer
         Optional<HoaDon> orderOpt = hoaDonRepository.findByMaAndIdKhachHang(orderId, khachHang);
+        if (orderOpt.isEmpty() && khachHang.getTaiKhoan() != null
+                && khachHang.getTaiKhoan().getEmail() != null && khachHang.getTaiKhoan().getSoDienThoai() != null
+                && !khachHang.getTaiKhoan().getEmail().isBlank() && !khachHang.getTaiKhoan().getSoDienThoai().isBlank()) {
+            orderOpt = hoaDonRepository.findGuestOrdersByContact(KhachHangRepository.MA_KHACH_LE,
+                            khachHang.getTaiKhoan().getEmail(), khachHang.getTaiKhoan().getSoDienThoai())
+                    .stream()
+                    .filter(order -> orderId.equals(order.getMa()))
+                    .findFirst();
+        }
 
         if (orderOpt.isEmpty()) {
             throw new RuntimeException("Không tìm thấy đơn hàng với mã: " + orderId);
@@ -529,16 +686,54 @@ public class KhachHangClientService {
         orderInfo.put("tongTien", order.getTongTien());
         orderInfo.put("tongTienSauGiam", order.getTongTienSauGiam());
         orderInfo.put("phiVanChuyen", order.getPhiVanChuyen());
+        orderInfo.put("donViVanChuyen", order.getDonViVanChuyen());
+        orderInfo.put("maVanDon", order.getMaVanDon());
+        orderInfo.put("tenShipper", order.getTenShipper());
+        orderInfo.put("sdtShipper", order.getSdtShipper());
+        orderInfo.put("phuongThucThanhToan", getPaymentMethodLabel(order));
 
         List<OrderItemResponse> items = hoaDonChiTietRepository.findByHoaDonId(order.getId()).stream()
                 .map(this::toOrderItemResponse)
                 .collect(Collectors.toList());
 
+        List<Map<String, Object>> statusHistory = lichSuHoaDonRepository
+                .findByIdHoaDon_IdOrderByThoiGianDesc(order.getId())
+                .stream()
+                .map(event -> {
+                    Map<String, Object> entry = new HashMap<>();
+                    entry.put("hanhDong", event.getHanhDong());
+                    // The legacy column `deleted` stores the invoice status for history rows.
+                    entry.put("trangThai", event.getDeleted());
+                    entry.put("thoiGian", event.getThoiGian());
+                    return entry;
+                })
+                .collect(Collectors.toList());
+
         Map<String, Object> orderDetails = new HashMap<>();
         orderDetails.put("order", orderInfo);
         orderDetails.put("items", items);
+        orderDetails.put("statusHistory", statusHistory);
 
         return orderDetails;
+    }
+
+    private String getPaymentMethodLabel(HoaDon order) {
+        if (order.getHinhThucThanhToan() == null || order.getHinhThucThanhToan().isEmpty()) return "";
+        return order.getHinhThucThanhToan().stream()
+                .filter(payment -> !Boolean.TRUE.equals(payment.getDeleted()))
+                .map(payment -> payment.getIdPhuongThucThanhToan() == null
+                        ? ""
+                        : payment.getIdPhuongThucThanhToan().getKieuThanhToan())
+                .filter(method -> method != null && !method.isBlank())
+                .distinct()
+                .map(method -> switch (method.trim().toUpperCase(Locale.ROOT)) {
+                    case "VNPAY" -> "VNPay";
+                    case "COD" -> "COD";
+                    case "TIEN_MAT" -> "Tiền mặt";
+                    case "CHUYEN_KHOAN" -> "Chuyển khoản";
+                    default -> method.trim();
+                })
+                .collect(Collectors.joining(" + "));
     }
 
     private OrderItemResponse toOrderItemResponse(HoaDonChiTiet detail) {
@@ -547,14 +742,15 @@ public class KhachHangClientService {
         String tenSanPham = sp != null ? sp.getTenSanPham() : "Sản phẩm không xác định";
         String maSanPham = sp != null ? sp.getMa() : "";
         String anhSanPham = ctsp != null && ctsp.getIdAnhSanPham() != null
-                ? ctsp.getIdAnhSanPham().getUrlAnh() : "/images/default-product.jpg";
+                ? ctsp.getIdAnhSanPham().getUrlAnh()
+                : sp != null && sp.getIdAnhSanPham() != null ? sp.getIdAnhSanPham().getUrlAnh() : null;
         String mauSac = ctsp != null && ctsp.getIdMauSac() != null ? ctsp.getIdMauSac().getTenMauSac() : "";
         String kichCo = ctsp != null && ctsp.getIdKichCo() != null ? ctsp.getIdKichCo().getTenKichCo() : "";
         String thuongHieu = sp != null && sp.getIdThuongHieu() != null ? sp.getIdThuongHieu().getTenThuongHieu() : "";
         BigDecimal gia = detail.getGia() != null ? detail.getGia() : BigDecimal.ZERO;
         int soLuong = detail.getSoLuong() != null ? detail.getSoLuong() : 0;
 
-        return new OrderItemResponse(
+        OrderItemResponse response = new OrderItemResponse(
                 detail.getId(),
                 tenSanPham,
                 maSanPham,
@@ -568,6 +764,8 @@ public class KhachHangClientService {
                 gia.multiply(BigDecimal.valueOf(soLuong)),
                 "" // Description not available in current structure
         );
+        response.setIdChiTietSanPham(ctsp != null ? ctsp.getId() : null);
+        return response;
     }
 
     private String generateAddressCode(Integer khachHangId) {

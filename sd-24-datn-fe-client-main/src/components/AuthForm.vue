@@ -388,12 +388,13 @@
 
 <script setup>
 import { ref, onMounted, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import authService from '../services/authService.js';
 import { useNotification } from '../composables/useNotification.js';
 import { validateEmail, validateSoDienThoai } from '../utils/validators.js';
 
 const router = useRouter();
+const route = useRoute();
 const { success } = useNotification();
 
 // State management
@@ -588,7 +589,11 @@ const handleSignIn = async () => {
     
     // Redirect to home page after successful login
     setTimeout(() => {
-      router.push(authService.getRedirectPath());
+      const requestedPath = typeof route.query.redirect === 'string' ? route.query.redirect : '';
+      const redirectPath = requestedPath.startsWith('/') && !requestedPath.startsWith('//')
+        ? requestedPath
+        : authService.getRedirectPath();
+      router.push(redirectPath);
     }, 1500);
     
   } catch (error) {
@@ -709,7 +714,7 @@ onMounted(() => {
   justify-content: center;
   position: relative;
   overflow: hidden;
-  font-family: 'Nunito', 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 /* Background Elements */
@@ -865,10 +870,10 @@ onMounted(() => {
   left: 4px;
   width: calc(50% - 4px);
   height: calc(100% - 8px);
-  background: linear-gradient(135deg, #ff3b18, #c92c0f);
+  background: linear-gradient(135deg, #a8372a, #c92c0f);
   border-radius: 46px;
   transition: transform 0.3s ease;
-  box-shadow: 0 2px 8px rgba(255, 59, 24, 0.3);
+  box-shadow: 0 2px 8px rgba(168, 55, 42, 0.3);
 }
 
 .toggle-slider.register {
@@ -930,7 +935,7 @@ onMounted(() => {
 
 .form-label iconify-icon {
   font-size: 1.2rem;
-  color: #ff3b18;
+  color: #a8372a;
 }
 
 .form-input {
@@ -945,8 +950,8 @@ onMounted(() => {
 
 .form-input:focus {
   outline: none;
-  border-color: #ff3b18;
-  box-shadow: 0 0 0 4px rgba(255, 59, 24, 0.1);
+  border-color: #a8372a;
+  box-shadow: 0 0 0 4px rgba(168, 55, 42, 0.1);
   transform: translateY(-1px);
 }
 
@@ -984,7 +989,7 @@ onMounted(() => {
 }
 
 .password-toggle:hover {
-  color: #ff3b18;
+  color: #a8372a;
 }
 
 .error-message {
@@ -1024,7 +1029,7 @@ onMounted(() => {
 .checkbox-input {
   width: 20px;
   height: 20px;
-  accent-color: #ff3b18;
+  accent-color: #a8372a;
   cursor: pointer;
   flex-shrink: 0; /* Prevent shrinking */
   margin: 0; /* Remove default margin */
@@ -1044,11 +1049,11 @@ onMounted(() => {
 
 .checkbox-icon {
   font-size: 1.1rem;
-  color: #ff3b18;
+  color: #a8372a;
 }
 
 .forgot-password {
-  color: #ff3b18;
+  color: #a8372a;
   text-decoration: none;
   font-size: 0.95rem;
   font-weight: 600;
@@ -1066,7 +1071,7 @@ onMounted(() => {
   justify-content: center;
   gap: 12px;
   padding: 18px 24px;
-  background: linear-gradient(135deg, #ff3b18, #c92c0f);
+  background: linear-gradient(135deg, #a8372a, #c92c0f);
   color: white;
   border: none;
   border-radius: 16px;
@@ -1075,12 +1080,12 @@ onMounted(() => {
   cursor: pointer;
   transition: all 0.3s ease;
   margin-top: 12px;
-  box-shadow: 0 4px 15px rgba(255, 59, 24, 0.4);
+  box-shadow: 0 4px 15px rgba(168, 55, 42, 0.4);
 }
 
 .auth-btn:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 8px 25px rgba(255, 59, 24, 0.5);
+  box-shadow: 0 8px 25px rgba(168, 55, 42, 0.5);
 }
 
 .auth-btn:active:not(:disabled) {

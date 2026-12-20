@@ -1,14 +1,18 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toastification'
 import { customerAPI } from '@/api/customerAPI'
 import authService from '@/services/authService.js'
+import { imageUrl } from '@/services/productAPI.js'
+import { reorderCustomerOrder } from '@/services/reorderService.js'
 
 const route = useRoute()
+const router = useRouter()
 const toast = useToast()
 const loading = ref(false)
 const error = ref('')
+const isLoadingMuaLai = ref(null)
 
 // Overview statistics
 const overviewStats = ref({
@@ -40,7 +44,7 @@ const FALLBACK_IMAGE =
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
       <rect width="120" height="120" fill="#eef1f5"/>
       <path d="M45 32 L34 38 L38 51 L44 49 L44 88 L76 88 L76 49 L82 51 L86 38 L75 32 L66 36 A10 7 0 0 1 54 36 Z"
-            fill="none" stroke="#ff3b18" stroke-width="3" stroke-linejoin="round"/>
+            fill="none" stroke="#a8372a" stroke-width="3" stroke-linejoin="round"/>
     </svg>
   `)
 
@@ -171,7 +175,10 @@ const loadRecentOrders = async () => {
             tongTien: order.tongTien,
             ngayTao: order.ngayTao,
             trangThai: order.trangThai,
-            items: order.items || [],
+            items: (Array.isArray(order.items) ? order.items : []).map(item => ({
+              ...item,
+              anhSanPham: imageUrl(item.anhSanPham || item.urlAnh || item.urlAnhSanPham || FALLBACK_IMAGE)
+            })),
             productName: `Đơn hàng ${order.ma}`,
             total: order.tongTienSauGiam || order.tongTien || 0,
             date: order.ngayTao ? new Date(order.ngayTao).toLocaleDateString('vi-VN') : 'N/A',
@@ -202,6 +209,10 @@ const getOrderStatus = (backendStatus) => {
     case 2:
     case 3: return 'processing'
     case 6: return 'cancelled'
+    case 9: return 'delivery-failed'
+    case 7: return 'processing'
+    case 8:
+    case 10: return 'closed'
     default: return 'processing'
   }
 }
@@ -209,6 +220,23 @@ const getOrderStatus = (backendStatus) => {
 // Toggle order details expansion
 const toggleOrderDetails = (orderId) => {
   expandedOrder.value = expandedOrder.value === orderId ? null : orderId
+}
+
+const canReorder = (order) => [5, 6, 8, 9, 10].includes(Number(order.trangThai))
+
+const reorderItems = async (order) => {
+  try {
+    isLoadingMuaLai.value = order.id
+    const result = await reorderCustomerOrder(order.ma)
+    toast.success(`Đã thêm ${result.itemCount} sản phẩm vào giỏ hàng!`)
+    await router.push('/cart')
+  } catch (reorderError) {
+    console.error('Lỗi mua lại đơn hàng:', reorderError)
+    const serverMessage = reorderError.response?.data?.message || reorderError.response?.data
+    toast.error((typeof serverMessage === 'string' && serverMessage) || reorderError.message || 'Không thể mua lại đơn hàng.')
+  } finally {
+    isLoadingMuaLai.value = null
+  }
 }
 
 // Refresh all data
@@ -246,17 +274,19 @@ const STATUS_MAP = {
   4: { text: 'Đang vận chuyển', tone: 'ship' },
   5: { text: 'Đã hoàn thành', tone: 'done' },
   6: { text: 'Đã hủy', tone: 'stop' },
-  7: { text: 'Yêu cầu hoàn hàng', tone: 'work' },
-  8: { text: 'Đã hoàn hàng', tone: 'stop' },
+  7: { text: 'Đang xử lý', tone: 'work' },
+  8: { text: 'Đã kết thúc', tone: 'stop' },
   9: { text: 'Giao thất bại', tone: 'stop' },
-  10: { text: 'Đã hoàn kho', tone: 'stop' }
+  10: { text: 'Đã kết thúc', tone: 'stop' }
 }
 
 const STATUS_TEXT_MAP = {
   delivered: { text: 'Đã giao', tone: 'done' },
   shipped: { text: 'Đang giao', tone: 'ship' },
   processing: { text: 'Đang xử lý', tone: 'work' },
-  cancelled: { text: 'Đã hủy', tone: 'stop' }
+  cancelled: { text: 'Đã hủy', tone: 'stop' },
+  'delivery-failed': { text: 'Giao thất bại', tone: 'stop' },
+  closed: { text: 'Đã kết thúc', tone: 'stop' }
 }
 
 const resolveStatus = (status) => {
@@ -275,7 +305,9 @@ const PROGRESS_MAP = {
   delivered: { text: 'Hoàn thành', width: '100%', tone: 'done' },
   shipped: { text: 'Đang vận chuyển', width: '75%', tone: 'ship' },
   processing: { text: 'Đang chuẩn bị', width: '30%', tone: 'work' },
-  cancelled: { text: 'Đã hủy', width: '100%', tone: 'stop' }
+  cancelled: { text: 'Đã hủy', width: '100%', tone: 'stop' },
+  'delivery-failed': { text: 'Giao thất bại', width: '100%', tone: 'stop' },
+  closed: { text: 'Đã kết thúc', width: '100%', tone: 'stop' }
 }
 
 const getProgress = (status) => PROGRESS_MAP[status] || { text: 'Không xác định', width: '0%', tone: 'wait' }
@@ -307,7 +339,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="st-page">
+  <div class="st-page fg-account-overview">
     <!-- Header -->
     <header class="st-head">
       <span class="st-head__jersey" aria-hidden="true">01</span>
@@ -317,7 +349,7 @@ onMounted(() => {
             <span class="st-eyebrow__bar"></span>
             <span>Tài khoản STRIKER</span>
           </div>
-          <h1 class="st-display">TỔNG QUAN</h1>
+          <h1 class="st-display">Tổng quan mua sắm</h1>
           <p class="st-lead">Thống kê đơn hàng và hoạt động mua sắm của bạn.</p>
         </div>
 
@@ -352,19 +384,15 @@ onMounted(() => {
         <section class="st-stats">
           <article class="st-stat">
             <span class="st-stat__num">{{ overviewStats.totalOrders || 0 }}</span>
-            <span class="st-stat__label">Tổng đơn hàng</span>
-          </article>
-          <article class="st-stat st-stat--done">
-            <span class="st-stat__num">{{ overviewStats.completedOrders || 0 }}</span>
-            <span class="st-stat__label">Hoàn thành</span>
+            <span class="st-stat__label">Tổng đơn</span>
           </article>
           <article class="st-stat st-stat--work">
             <span class="st-stat__num">{{ overviewStats.processingOrders || 0 }}</span>
             <span class="st-stat__label">Đang xử lý</span>
           </article>
-          <article class="st-stat st-stat--stop">
-            <span class="st-stat__num">{{ overviewStats.cancelledOrders || 0 }}</span>
-            <span class="st-stat__label">Đã hủy</span>
+          <article class="st-stat st-stat--spend">
+            <span class="st-stat__num">{{ formatCurrency(overviewStats.totalSpent) }}</span>
+            <span class="st-stat__label">Chi tiêu trên web</span>
           </article>
         </section>
 
@@ -442,7 +470,14 @@ onMounted(() => {
                   {{ expandedOrder === order.id ? 'Thu gọn' : 'Xem chi tiết' }}
                 </button>
 
-                <button v-if="order.status === 'delivered'" class="st-btn st-btn--primary">Mua lại</button>
+                <button
+                  v-if="canReorder(order)"
+                  class="st-btn st-btn--primary"
+                  :disabled="isLoadingMuaLai === order.id"
+                  @click="reorderItems(order)"
+                >
+                  {{ isLoadingMuaLai === order.id ? 'Đang xử lý...' : 'Mua lại' }}
+                </button>
                 <button v-else-if="order.status === 'shipped'" class="st-btn st-btn--outline">Theo dõi đơn</button>
               </div>
 
@@ -536,15 +571,15 @@ onMounted(() => {
 /* Font Nunito đã được tải chung ở index.html, không cần @import font riêng ở đây nữa. */
 
 .st-page {
-  --ink: #10141a;
-  --ink-soft: #1b212b;
-  --strike: #ff3b18;
-  --cobalt: #1b3bff;
+  --ink: #1c1917;
+  --ink-soft: #292524;
+  --strike: #a8372a;
+  --cobalt: #a8372a;
   --chalk: #ffffff;
-  --mist: #eef1f5;
-  --line: #dde3ea;
-  --steel: #8c98a8;
-  --slate: #4a5563;
+  --mist: #f5f5f4;
+  --line: #e7e5e4;
+  --steel: #78716c;
+  --slate: #57534e;
   --done: #0f7a3d;
   --work: #b45309;
   --ship: #1b3bff;
@@ -573,7 +608,7 @@ onMounted(() => {
   top: 50%;
   right: 3rem;
   transform: translateY(-50%);
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: clamp(7rem, 16vw, 13rem);
   line-height: 0.8;
@@ -598,7 +633,7 @@ onMounted(() => {
   align-items: center;
   gap: 0.75rem;
   margin-bottom: 0.8rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.85rem;
   letter-spacing: 0.22em;
@@ -613,17 +648,17 @@ onMounted(() => {
 }
 
 .st-display {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
-  font-weight: 800;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 600;
   font-size: clamp(2.25rem, 5vw, 3.5rem);
-  line-height: 0.95;
+  line-height: 1.05;
   text-transform: uppercase;
   color: var(--chalk);
   margin: 0 0 0.6rem;
 }
 
 .st-lead {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 1rem;
   color: var(--steel);
   margin: 0;
@@ -633,7 +668,7 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.9rem;
   letter-spacing: 0.12em;
@@ -669,11 +704,11 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 0.7rem;
-  background: #fff1ee;
+  background: #f8efec;
   border-left: 4px solid var(--strike);
   padding: 0.9rem 1.1rem;
   margin-bottom: 1.5rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   color: #9a2410;
 }
 
@@ -686,7 +721,7 @@ onMounted(() => {
   align-items: center;
   gap: 1rem;
   padding: 5rem 1rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   color: var(--slate);
 }
 
@@ -719,10 +754,11 @@ onMounted(() => {
 .st-stat--done { border-top-color: var(--done); }
 .st-stat--work { border-top-color: var(--work); }
 .st-stat--stop { border-top-color: var(--strike); }
+.st-stat--other { border-top-color: #64748b; }
 
 .st-stat__num {
   display: block;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 2.6rem;
   line-height: 1;
@@ -731,7 +767,7 @@ onMounted(() => {
 }
 
 .st-stat__label {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.82rem;
   letter-spacing: 0.16em;
@@ -753,7 +789,7 @@ onMounted(() => {
 }
 
 .st-section__title {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 1.5rem;
   letter-spacing: 0.04em;
@@ -766,7 +802,7 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.9rem;
   letter-spacing: 0.1em;
@@ -801,7 +837,7 @@ onMounted(() => {
   position: absolute;
   top: 0;
   right: 0;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.72rem;
   letter-spacing: 0.14em;
@@ -821,7 +857,7 @@ onMounted(() => {
 }
 
 .st-order__code {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 1.3rem;
   letter-spacing: 0.04em;
@@ -830,7 +866,7 @@ onMounted(() => {
 }
 
 .st-order__meta {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.85rem;
   color: var(--steel);
   margin: 0;
@@ -839,7 +875,7 @@ onMounted(() => {
 /* Nhãn trạng thái */
 .st-status {
   display: inline-block;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.75rem;
   letter-spacing: 0.12em;
@@ -883,7 +919,7 @@ onMounted(() => {
 }
 
 .st-preview__name {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--ink);
@@ -895,14 +931,14 @@ onMounted(() => {
 }
 
 .st-preview__qty {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.75rem;
   color: var(--steel);
   margin: 0;
 }
 
 .st-preview__more {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.8rem;
   color: var(--steel);
 }
@@ -917,7 +953,7 @@ onMounted(() => {
 }
 
 .st-order__addr {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.85rem;
   color: var(--slate);
   margin: 0;
@@ -927,7 +963,7 @@ onMounted(() => {
 }
 
 .st-order__total {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 1.4rem;
   color: var(--ink);
@@ -941,7 +977,7 @@ onMounted(() => {
 .st-progress__head {
   display: flex;
   justify-content: space-between;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 600;
   font-size: 0.78rem;
   letter-spacing: 0.12em;
@@ -979,7 +1015,7 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.9rem;
   letter-spacing: 0.1em;
@@ -1047,7 +1083,7 @@ onMounted(() => {
 }
 
 .st-details__title {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.9rem;
   letter-spacing: 0.16em;
@@ -1058,7 +1094,7 @@ onMounted(() => {
 
 .st-dl {
   margin: 0;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.88rem;
 }
 
@@ -1097,7 +1133,7 @@ onMounted(() => {
 .st-item__info { flex: 1; min-width: 0; }
 
 .st-item__name {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 600;
   font-size: 0.92rem;
   color: var(--ink);
@@ -1105,7 +1141,7 @@ onMounted(() => {
 }
 
 .st-item__code {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.78rem;
   color: var(--steel);
   margin: 0 0 0.35rem;
@@ -1118,7 +1154,7 @@ onMounted(() => {
 }
 
 .st-tag {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.72rem;
   letter-spacing: 0.08em;
@@ -1129,13 +1165,13 @@ onMounted(() => {
   padding: 0.12rem 0.4rem;
 }
 
-.st-item__price { text-align: right; font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; }
+.st-item__price { text-align: right; font-family: 'Be Vietnam Pro', sans-serif; }
 
 .st-item__qty { font-size: 0.8rem; color: var(--steel); margin: 0; }
 .st-item__unit { font-size: 0.82rem; color: var(--slate); margin: 0; }
 
 .st-item__sum {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 1.05rem;
   color: var(--strike);
@@ -1148,7 +1184,7 @@ onMounted(() => {
   justify-content: space-between;
   padding-top: 0.9rem;
   border-top: 2px solid var(--ink);
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.95rem;
   letter-spacing: 0.12em;
@@ -1172,7 +1208,7 @@ onMounted(() => {
 }
 
 .st-empty__title {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 1.5rem;
   text-transform: uppercase;
@@ -1181,7 +1217,7 @@ onMounted(() => {
 }
 
 .st-empty__hint {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   color: var(--slate);
   margin: 0 0 1.4rem;
 }
@@ -1211,7 +1247,7 @@ onMounted(() => {
 }
 
 .st-action__title {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 1.1rem;
   letter-spacing: 0.05em;
@@ -1220,7 +1256,7 @@ onMounted(() => {
 }
 
 .st-action__desc {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.85rem;
   color: var(--slate);
 }

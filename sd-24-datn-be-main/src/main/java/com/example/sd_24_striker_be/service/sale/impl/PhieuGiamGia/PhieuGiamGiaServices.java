@@ -134,9 +134,10 @@ public class PhieuGiamGiaServices {
         // Convert date strings to Instant
         Instant ngayBatDauInstant = convertDateStringToInstant(dto.getNgayBatDau());
         Instant ngayKetThucInstant = convertDateStringToInstant(dto.getNgayKetThuc());
-        // Phiếu dùng được hết NGÀY kết thúc (23:59:59), không phải hết hạn lúc 00:00 của ngày đó
+        // Ngày kết thúc từ form là inclusive: cho dùng đến sát nửa đêm ở múi giờ địa phương.
         if (ngayKetThucInstant != null) {
-            ngayKetThucInstant = ngayKetThucInstant.plusSeconds(86_399);
+            ZoneId zone = ZoneId.systemDefault();
+            ngayKetThucInstant = VoucherCalculator.endOfDay(ngayKetThucInstant.atZone(zone).toLocalDate(), zone);
         }
         validateDto(dto, ngayBatDauInstant, ngayKetThucInstant);
         if (dto.getSoLuongDung() == null || dto.getSoLuongDung() < 1) {
@@ -222,14 +223,17 @@ public class PhieuGiamGiaServices {
 
     /**
      * Phiếu giảm giá không được sửa / xóa sau khi tạo - chỉ đổi trạng thái Hoạt động / Ngừng hoạt động.
-     * Phiếu đã hết hạn không bật lại được.
+     * Phiếu đã hết hạn hoặc hết lượt không cho phép đổi trạng thái nữa.
      */
     public PhieuGiamGia toggleStatus(Integer id) {
         PhieuGiamGia existing = phieuGiamGiaRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy phiếu giảm giá id = " + id));
         boolean batLai = !Boolean.TRUE.equals(existing.getTrangThai());
-        if (batLai && existing.getNgayKetThuc() != null && existing.getNgayKetThuc().isBefore(Instant.now())) {
-            throw new RuntimeException("Phiếu giảm giá đã hết hạn, không thể kích hoạt lại");
+        if (existing.getNgayKetThuc() != null && existing.getNgayKetThuc().isBefore(Instant.now())) {
+            throw new RuntimeException("Phiếu giảm giá đã hết hạn, không thể thay đổi trạng thái");
+        }
+        if (existing.getSoLuongDung() != null && existing.getSoLuongDung() <= 0) {
+            throw new RuntimeException("Phiếu giảm giá đã hết số lượt sử dụng, không thể thay đổi trạng thái");
         }
         existing.setTrangThai(batLai);
         return phieuGiamGiaRepository.save(existing);
@@ -417,7 +421,11 @@ public class PhieuGiamGiaServices {
         }
         kiemTraQuyenSuDung(phieuGiamGia, hoaDon.getIdKhachHang());
 
-        hoaDon.setIdPhieuGiamGia(phieuGiamGia);
+        if (VoucherCalculator.isShippingVoucher(phieuGiamGia)) {
+            hoaDon.setIdPhieuGiamGiaPhiShip(phieuGiamGia);
+        } else {
+            hoaDon.setIdPhieuGiamGia(phieuGiamGia);
+        }
         return hoaDonRepository.save(hoaDon);
     }
 
@@ -429,7 +437,7 @@ public class PhieuGiamGiaServices {
         HoaDon hoaDon = hoaDonRepository.findById(invoiceId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy hóa đơn với ID: " + invoiceId));
 
-        if (hoaDon.getIdPhieuGiamGia() == null) {
+        if (hoaDon.getIdPhieuGiamGia() == null && hoaDon.getIdPhieuGiamGiaPhiShip() == null) {
             throw new RuntimeException("Hóa đơn không có phiếu giảm giá để xóa");
         }
         if (hoaDon.getTrangThai() == null || hoaDon.getTrangThai() != 0) {
@@ -437,6 +445,7 @@ public class PhieuGiamGiaServices {
         }
 
         hoaDon.setIdPhieuGiamGia(null);
+        hoaDon.setIdPhieuGiamGiaPhiShip(null);
         return hoaDonRepository.save(hoaDon);
     }
 

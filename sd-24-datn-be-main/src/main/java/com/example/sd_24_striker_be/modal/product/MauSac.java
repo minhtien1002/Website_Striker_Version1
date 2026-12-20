@@ -30,6 +30,11 @@ public class MauSac implements ThuocTinh {
     @Column(name = "ma_mau_sac")
     private String maMauSac;
 
+    /** Mã hiển thị màu trên storefront, tách biệt với mã định danh MS001. */
+    @Nationalized
+    @Column(name = "ma_mau_sac_hex", length = 7)
+    private String maMauSacHex;
+
     /** ChÃº thÃ­ch. */
     @Nationalized
     @Column(name = "mo_ta", length = 500)

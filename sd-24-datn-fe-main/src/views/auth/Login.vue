@@ -203,19 +203,7 @@ export default {
     },
 
     async handleForgotPassword() {
-      if (!this.loginForm.username.trim()) {
-        this.errors.username = 'Vui lòng nhập email để khôi phục mật khẩu';
-        return;
-      }
-
-      try {
-        await authService.forgotPassword(this.loginForm.username);
-        if (this.$toast) {
-          this.$toast.success('Link khôi phục mật khẩu đã được gửi đến email của bạn');
-        }
-      } catch (error) {
-        this.loginError = error.message || 'Không thể gửi email khôi phục mật khẩu';
-      }
+      this.loginError = 'Tài khoản nhân viên hoặc quản trị viên: vui lòng liên hệ quản trị viên hệ thống để đặt lại mật khẩu. Hệ thống chưa hỗ trợ tự khôi phục cho tài khoản nội bộ.';
     },
 
   },
@@ -243,7 +231,7 @@ export default {
   justify-content: center;
   position: relative;
   overflow: hidden;
-  font-family: 'Nunito', 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 /* Background Elements */

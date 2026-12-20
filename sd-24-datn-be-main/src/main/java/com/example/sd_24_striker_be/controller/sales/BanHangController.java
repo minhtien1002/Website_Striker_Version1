@@ -20,6 +20,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import jakarta.servlet.http.HttpServletRequest;
+import com.example.sd_24_striker_be.service.auth.StaffSessionService.StaffSession;
+import com.example.sd_24_striker_be.repository.bill.HoaDonRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/ban-hang")
@@ -29,15 +34,18 @@ public class BanHangController {
     private final ChiTietSanPhamService chiTietSanPhamService;
     private final KhachHangServices khachHangServices;
     private final HoaDonService hoaDonService;
+    private final HoaDonRepository hoaDonRepository;
 
     // Đã xóa SanPhamService vì không sử dụng trong controller này để tránh warning
     @Autowired
     public BanHangController(ChiTietSanPhamService chiTietSanPhamService,
                              KhachHangServices khachHangServices,
-                             HoaDonService hoaDonService) {
+                             HoaDonService hoaDonService,
+                             HoaDonRepository hoaDonRepository) {
         this.chiTietSanPhamService = chiTietSanPhamService;
         this.khachHangServices = khachHangServices;
         this.hoaDonService = hoaDonService;
+        this.hoaDonRepository = hoaDonRepository;
     }
 
     /** Biến thể còn bán được (đang hoạt động, còn hàng) kèm giá sau đợt giảm giá. */
@@ -94,8 +102,11 @@ public class BanHangController {
      * Get all pending invoices for sales counter (status = 1)
      */
     @GetMapping("/hoa-don-cho")
-    public ResponseEntity<List<HoaDon>> getPendingInvoices() {
-        List<HoaDon> pendingInvoices = hoaDonService.getPendingInvoicesForSales();
+    public ResponseEntity<List<HoaDon>> getPendingInvoices(HttpServletRequest request) {
+        StaffSession session = (StaffSession) request.getAttribute("staffSession");
+        List<HoaDon> pendingInvoices = session != null && session.roleLevel() == 2
+                ? hoaDonRepository.findPendingInvoicesForSalesByEmployee(session.employeeId())
+                : hoaDonService.getPendingInvoicesForSales();
         return ResponseEntity.ok(pendingInvoices);
     }
 
@@ -104,7 +115,10 @@ public class BanHangController {
      */
     /** Tạo hóa đơn chờ mới - không giới hạn số lượng; mọi hóa đơn chờ được tự xóa lúc 0h. */
     @PostMapping("/hoa-don-cho")
-    public ResponseEntity<HoaDon> createPendingInvoice(@RequestParam(required = false) Integer idNhanVien) {
+    public ResponseEntity<HoaDon> createPendingInvoice(@RequestParam(required = false) Integer idNhanVien,
+                                                       HttpServletRequest request) {
+        StaffSession session = (StaffSession) request.getAttribute("staffSession");
+        if (session != null && session.roleLevel() == 2) idNhanVien = session.employeeId();
         HoaDon newInvoice = hoaDonService.createPendingInvoice(idNhanVien);
         return ResponseEntity.ok(newInvoice);
     }
@@ -115,7 +129,9 @@ public class BanHangController {
     @PutMapping("/hoa-don-cho/{id}/khach-hang")
     public ResponseEntity<HoaDon> updatePendingInvoiceCustomer(
             @PathVariable Integer id,
-            @RequestBody UpdateCustomerRequest request) {
+            @RequestBody UpdateCustomerRequest request,
+            HttpServletRequest httpRequest) {
+        requireDraftOwnership(id, httpRequest);
         HoaDon updatedInvoice = hoaDonService.updatePendingInvoiceCustomer(id, request);
         return ResponseEntity.ok(updatedInvoice);
     }
@@ -124,7 +140,8 @@ public class BanHangController {
      * Delete pending invoice (soft delete)
      */
     @DeleteMapping("/hoa-don-cho/{id}")
-    public ResponseEntity<Void> deletePendingInvoice(@PathVariable Integer id) {
+    public ResponseEntity<Void> deletePendingInvoice(@PathVariable Integer id, HttpServletRequest request) {
+        requireDraftOwnership(id, request);
         hoaDonService.deletePendingInvoice(id);
         return ResponseEntity.ok().build();
     }
@@ -133,7 +150,16 @@ public class BanHangController {
      * Process payment for cash transactions
      */
     @PostMapping("/thanh-toan")
-    public ResponseEntity<PaymentResponse> processPayment(@RequestBody PaymentRequest paymentRequest) {
+    public ResponseEntity<PaymentResponse> processPayment(@RequestBody PaymentRequest paymentRequest,
+                                                          HttpServletRequest request) {
+        if (paymentRequest == null || paymentRequest.getHoaDonId() == null) {
+            return ResponseEntity.badRequest().body(PaymentResponse.error("ID hóa đơn không được để trống"));
+        }
+        StaffSession session = (StaffSession) request.getAttribute("staffSession");
+        if (session != null && session.roleLevel() == 2) {
+            requireDraftOwnership(paymentRequest.getHoaDonId(), request);
+            paymentRequest.setNhanVienId(session.employeeId());
+        }
         PaymentResponse response = hoaDonService.processPayment(paymentRequest);
 
         if (response.isSuccess()) {
@@ -161,6 +187,20 @@ public class BanHangController {
         } catch (RuntimeException e) {
             // Trả về lỗi 400 Bad Request kèm thông báo (VD: "Không thể hủy đơn hàng khi đang ở trạng thái Chờ vận chuyển...")
             return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
+    private void requireDraftOwnership(Integer invoiceId, HttpServletRequest request) {
+        StaffSession session = (StaffSession) request.getAttribute("staffSession");
+        if (session == null || session.roleLevel() != 2) return;
+        HoaDon invoice = hoaDonRepository.findById(invoiceId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hóa đơn chờ"));
+        if (!Short.valueOf((short) 0).equals(invoice.getTrangThai()) || !Boolean.TRUE.equals(invoice.getDeleted())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Chỉ được thao tác trên hóa đơn chờ");
+        }
+        if (session.employeeId() == null || invoice.getIdNhanVien() == null
+                || !session.employeeId().equals(invoice.getIdNhanVien().getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn chỉ được thao tác trên hóa đơn chờ do mình tạo");
         }
     }
 }

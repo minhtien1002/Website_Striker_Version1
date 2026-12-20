@@ -255,24 +255,7 @@ export function useSuaNhanVienService() {
 
   // CCCD Scanning
   const scanCCCD = () => {
-    toast.info('Đang khởi động chức năng quét CCCD...')
-    
-    setTimeout(() => {
-      const mockCCCDData = {
-        tenNhanVien: 'Nguyễn Văn An',
-        ngaySinh: '1990-05-15',
-        gioiTinh: true,
-        cccd: '123456789012',
-        email: 'nguyenvanan@example.com',
-        diaChiSoNhaTenDuong: '123 Đường ABC',
-        diaChiPhuongXa: 'Phường Tân Bình',
-        diaChiQuanHuyen: 'Quận 1',
-        diaChiTinhThanh: 'TP. Hồ Chí Minh'
-      }
-      
-      Object.assign(employee.value, mockCCCDData)
-      toast.success('Quét CCCD thành công! Thông tin đã được cập nhật.')
-    }, 2000)
+    toast.warning('Chưa tích hợp thiết bị quét CCCD. Vui lòng nhập thông tin từ giấy tờ thật.')
   }
 
   // Go back

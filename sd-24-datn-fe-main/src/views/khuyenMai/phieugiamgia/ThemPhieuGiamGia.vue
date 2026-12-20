@@ -2,7 +2,7 @@
   <div class="ui-page">
     <div class="ui-header">
       <div>
-        <h1 class="ui-title">Thêm phiếu giảm giá</h1>
+        <h1 class="ui-title">Thêm <em>phiếu giảm giá</em></h1>
         <p class="ui-sub">Lưu ý: sau khi tạo, phiếu không thể sửa hay xóa - chỉ đổi trạng thái. Hãy kiểm tra kỹ trước khi lưu.</p>
       </div>
       <button class="ui-btn" @click="router.push('/phieu-giam-gia')"><iconify-icon icon="solar:arrow-left-linear"></iconify-icon> Quay lại</button>
@@ -38,17 +38,19 @@
           </div>
           <div class="ui-field">
             <label>{{ f.loai === 'PHAN_TRAM' ? 'Phần trăm giảm (%)' : 'Số tiền giảm (đ)' }} <span class="req">*</span></label>
-            <input v-model="f.giaTri" type="number" class="ui-input" :class="{ invalid: e.giaTri }" :min="f.loai === 'PHAN_TRAM' ? 1 : 1000" :max="f.loai === 'PHAN_TRAM' ? 100 : undefined" />
+            <CurrencyInput v-if="f.loai !== 'PHAN_TRAM'" v-model="f.giaTri" class="ui-input" :class="{ invalid: e.giaTri }" placeholder="Ví dụ: 50.000" aria-label="Số tiền giảm, đơn vị đồng" />
+            <input v-else v-model="f.giaTri" type="number" min="1" max="100" class="ui-input" :class="{ invalid: e.giaTri }" placeholder="Ví dụ: 10" />
             <span v-if="e.giaTri" class="ui-error">{{ e.giaTri }}</span>
+            <span v-else-if="f.loai !== 'PHAN_TRAM'" class="ui-hint">Nhập số tiền bằng đồng.</span>
           </div>
           <div class="ui-field" v-if="f.loai === 'PHAN_TRAM'">
             <label>Giảm tối đa (đ) <span class="req">*</span></label>
-            <input v-model="f.toiDa" type="number" min="1000" class="ui-input" :class="{ invalid: e.toiDa }" />
+            <CurrencyInput v-model="f.toiDa" class="ui-input" :class="{ invalid: e.toiDa }" placeholder="Ví dụ: 100.000" aria-label="Mức giảm tối đa, đơn vị đồng" />
             <span v-if="e.toiDa" class="ui-error">{{ e.toiDa }}</span>
           </div>
           <div class="ui-field">
             <label>Đơn tối thiểu (đ) <span class="req">*</span></label>
-            <input v-model="f.toiThieu" type="number" min="0" class="ui-input" :class="{ invalid: e.toiThieu }" />
+            <CurrencyInput v-model="f.toiThieu" class="ui-input" :class="{ invalid: e.toiThieu }" placeholder="0" aria-label="Đơn tối thiểu, đơn vị đồng" />
             <span v-if="e.toiThieu" class="ui-error">{{ e.toiThieu }}</span>
           </div>
           <div class="ui-field">
@@ -112,6 +114,7 @@ import { useToast } from 'vue-toastification'
 import axios from 'axios'
 import { useConfirm } from '@/composables/useConfirm.js'
 import { errorMessage, formatMoney } from '@/services/api/productAPI.js'
+import CurrencyInput from '@/components/CurrencyInput.vue'
 
 const router = useRouter()
 const toast = useToast()
@@ -170,7 +173,7 @@ const save = async () => {
   saving.value = true
   try {
     const phanTram = f.loai === 'PHAN_TRAM'
-    await axios.post('http://localhost:8080/api/phieu-giam-gia/add', {
+    await axios.post('http://localhost:8085/api/phieu-giam-gia/add', {
       ma: f.ma.trim() || null,
       tenPhieuGiamGia: f.ten.trim().replace(/\s+/g, ' '),
       loaiPhieuGiamGia: f.loai,
@@ -197,7 +200,7 @@ const save = async () => {
 
 onMounted(async () => {
   try {
-    const { data } = await axios.get('http://localhost:8080/api/khach-hang/home', { params: { page: 0, size: 1000 } })
+    const { data } = await axios.get('http://localhost:8085/api/khach-hang/home', { params: { page: 0, size: 1000 } })
     customers.value = (data.content || data || []).filter((c) => c.ma !== 'KHACH_LE')
   } catch { /* danh sách khách chỉ cần cho phiếu riêng tư */ }
 })

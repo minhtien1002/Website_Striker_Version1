@@ -25,4 +25,5 @@ public class HoaDonDTOResponse {
     private BigDecimal tongTienSauGiam;
     private Short trangThai;
     private Boolean deleted;
+    private String phuongThucThanhToan;
 }

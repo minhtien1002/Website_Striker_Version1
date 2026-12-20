@@ -34,6 +34,8 @@ import java.util.regex.Pattern;
 @Service
 public class AuthClientService {
     @Autowired
+    private CustomerSessionService customerSessionService;
+    @Autowired
     private TaiKhoanRepository taiKhoanRepository;
 
     @Autowired
@@ -162,6 +164,7 @@ public class AuthClientService {
             if (khachHang != null) {
                 response.setCustomerId(khachHang.getId());
                 response.setTenKhachHang(khachHang.getTen());
+                response.setSessionToken(customerSessionService.issue(taiKhoan.getId()));
             }
 
             response.setSuccess(true);
@@ -344,6 +347,11 @@ public class AuthClientService {
             return ApiMessageResponse.error("Email này chưa được đăng ký tài khoản");
         }
 
+        if (taiKhoanOpt.get().getIdQuyenHan() == null
+                || !Integer.valueOf(3).equals(taiKhoanOpt.get().getIdQuyenHan().getCapQuyenHan())) {
+            return ApiMessageResponse.error("Tài khoản nội bộ cần liên hệ quản trị viên để đặt lại mật khẩu");
+        }
+
         String otpCode = String.format("%06d", secureRandom.nextInt(1_000_000));
         otpStore.put(email, new OtpEntry(otpCode, System.currentTimeMillis() + OTP_TTL_MILLIS));
 
@@ -388,6 +396,10 @@ public class AuthClientService {
         }
 
         TaiKhoan taiKhoan = taiKhoanOpt.get();
+        if (taiKhoan.getIdQuyenHan() == null
+                || !Integer.valueOf(3).equals(taiKhoan.getIdQuyenHan().getCapQuyenHan())) {
+            return ApiMessageResponse.error("Tài khoản nội bộ cần liên hệ quản trị viên để đặt lại mật khẩu");
+        }
         taiKhoan.setMatKhau(passwordEncoder.encode(request.getNewPassword()));
         taiKhoanRepository.save(taiKhoan);
 

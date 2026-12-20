@@ -14,9 +14,12 @@ import router from './router.js'
 import '@coreui/coreui/dist/css/coreui.min.css'
 import 'bootstrap/dist/css/bootstrap.min.css'
 import 'vue-toastification/dist/index.css'
+import './assets/tailwind.css'
 import './assets/main.scss'
 import './assets/style.css'
 import './assets/theme.css' // giao diện phẳng dùng chung - phải nạp cuối cùng
+import './assets/design-system.css'
+import './assets/people-management.css'
 
 // Create app instance
 const app = createApp(App)

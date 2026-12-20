@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/auth-client")
 @CrossOrigin(origins = "*")
 public class AuthClientController {
+    @Autowired
+    private com.example.sd_24_striker_be.service.auth.CustomerSessionService customerSessionService;
 
     @Autowired
     private AuthClientService authClientService;
@@ -38,7 +40,9 @@ public class AuthClientController {
      * Customer logout endpoint
      */
     @PostMapping("/logout")
-    public ResponseEntity<LoginResponse> logout(@RequestParam(required = false) Integer userId) {
+    public ResponseEntity<LoginResponse> logout(@RequestParam(required = false) Integer userId,
+                                                @RequestHeader(value = "Authorization", required = false) String authorization) {
+        customerSessionService.revoke(authorization);
         LoginResponse response = authClientService.logout(userId);
         return ResponseEntity.ok(response);
     }

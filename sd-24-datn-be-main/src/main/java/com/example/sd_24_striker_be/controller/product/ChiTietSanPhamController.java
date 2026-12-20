@@ -53,6 +53,18 @@ public class ChiTietSanPhamController {
                 minSellingPrice, maxSellingPrice, PageRequest.of(page, size, Sort.by("id").descending()));
     }
 
+    @GetMapping("/low-stock")
+    public Page<ChiTietSanPhamResponse> getLowStockActiveVariants(
+            @RequestParam(defaultValue = "5") int threshold,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "5") int size) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(20, Math.max(1, size));
+        int safeThreshold = Math.min(100, Math.max(0, threshold));
+        return chiTietSanPhamService.getLowStockActiveVariants(
+                safeThreshold, PageRequest.of(safePage, safeSize));
+    }
+
     @GetMapping("/{id}")
     public ChiTietSanPhamResponse getById(@PathVariable Integer id) {
         return chiTietSanPhamService.getResponseById(id);

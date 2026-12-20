@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-const API_BASE_URL = 'http://localhost:8080/api'
+const API_BASE_URL = 'http://localhost:8085/api'
 
 const statisticsAPI = {
   // Get dashboard statistics (default last 30 days)
@@ -30,8 +30,8 @@ const statisticsAPI = {
   },
 
   /**
-   * Bóc tách doanh thu theo kênh bán: Tại quầy / COD / Chuyển khoản, kèm chi tiết từng
-   * phương thức thanh toán. Tổng các kênh luôn bằng totalRevenue của dashboard cùng kỳ.
+   * Bóc tách giá trị đơn theo nguồn Online/Tại quầy và phương thức thanh toán đại diện.
+   * Tổng các nguồn bằng totalRevenue của dashboard cùng kỳ; chưa phải tiền thực thu.
    */
   getRevenueBreakdown(startDate, endDate) {
     return axios.get(`${API_BASE_URL}/statistics/revenue/breakdown`, {

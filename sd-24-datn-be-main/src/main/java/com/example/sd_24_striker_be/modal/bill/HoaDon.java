@@ -45,6 +45,10 @@ public class HoaDon {
     @JoinColumn(name = "id_phieu_giam_gia", referencedColumnName = "id")
     private PhieuGiamGia idPhieuGiamGia;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_phieu_giam_gia_phi_ship", referencedColumnName = "id")
+    private PhieuGiamGia idPhieuGiamGiaPhiShip;
+
     @Nationalized
     @Column(name = "ma")
     private String ma;
@@ -66,9 +70,34 @@ public class HoaDon {
     @Column(name = "tong_tien_sau_giam", precision = 38, scale = 2)
     private BigDecimal tongTienSauGiam;
 
+    /** Immutable checkout snapshots used to allocate product refunds without refunding shipping. */
+    @Column(name = "tien_giam_hang_da_ap_dung", nullable = false, precision = 18, scale = 2)
+    @Builder.Default
+    private BigDecimal tienGiamHangDaApDung = BigDecimal.ZERO;
+
+    @Column(name = "tien_giam_ship_da_ap_dung", nullable = false, precision = 18, scale = 2)
+    @Builder.Default
+    private BigDecimal tienGiamShipDaApDung = BigDecimal.ZERO;
+
     @Nationalized
     @Column(name = "ghi_chu")
     private String ghiChu;
+
+    @Nationalized
+    @Column(name = "don_vi_van_chuyen", length = 100)
+    private String donViVanChuyen;
+
+    @Nationalized
+    @Column(name = "ma_van_don", length = 100)
+    private String maVanDon;
+
+    @Nationalized
+    @Column(name = "ten_shipper", length = 100)
+    private String tenShipper;
+
+    @Nationalized
+    @Column(name = "sdt_shipper", length = 30)
+    private String sdtShipper;
 
     @Nationalized
     @Column(name = "ten_khach_hang", nullable = false)

@@ -6,14 +6,9 @@
 export const getTabsConfig = () => [
   { id: 'all', label: 'Tất cả' },
   { id: 'cho_xac_nhan', label: 'Chờ xác nhận', statusId: 1 },
-  { id: 'da_xac_nhan', label: 'Đã xác nhận', statusId: 2 },
-  { id: 'cho_van_chuyen', label: 'Chờ vận chuyển', statusId: 3 },
   { id: 'dang_van_chuyen', label: 'Đang vận chuyển', statusId: 4 },
-  { id: 'completed', label: 'Đã hoàn thành', statusId: 5 },
-  { id: 'giao_that_bai', label: 'Giao thất bại', statusId: 9 },
-  { id: 'hoan_kho', label: 'Đã hoàn kho', statusId: 10 },
-  { id: 'canceled', label: 'Đã hủy', statusId: 6 },
-  { id: 'hoan_hang', label: 'Hoàn hàng', statusId: 7 },
+  { id: 'da_hoan_thanh', label: 'Đã hoàn thành', statusId: 5 },
+  { id: 'da_huy', label: 'Đã hủy', statusId: 6 },
 ];
 
 // DataTable columns configuration
@@ -24,6 +19,7 @@ export const getTableColumns = () => [
   { key: 'khachHang', label: 'Khách Hàng' },
   { key: 'soDienThoai', label: 'Số Điện Thoại' },
   { key: 'loaiDon', label: 'Loại Đơn', class: 'text-center' },
+  { key: 'phuongThucThanhToan', label: 'Thanh Toán', class: 'text-center' },
   { key: 'phiVanChuyen', label: 'Phí Vận Chuyển', class: 'text-right' },
   { key: 'ngayTao', label: 'Ngày Tạo' },
   { key: 'tongTien', label: 'Tổng Tiền', class: 'text-right' },
@@ -46,12 +42,12 @@ export const getBreadcrumbActions = (loadInvoices, exportToExcel, scanQRInvoice,
   },
   {
     label: 'Xuất Excel',
-    type: 'primary',
+    type: 'default',
     handler: () => exportToExcel(filteredInvoices.value)
   },
   {
     label: 'Quét QR hóa đơn',
-    type: 'primary',
+    type: 'default',
     handler: () => scanQRInvoice()
   },
   {

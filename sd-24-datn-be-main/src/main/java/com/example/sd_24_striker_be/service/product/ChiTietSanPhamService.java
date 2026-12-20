@@ -23,6 +23,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.*;
 
 @Service
@@ -56,6 +57,12 @@ public class ChiTietSanPhamService {
                 .map(ChiTietSanPhamService::toResponse);
     }
 
+    @Transactional(readOnly = true)
+    public Page<ChiTietSanPhamResponse> getLowStockActiveVariants(int threshold, Pageable pageable) {
+        return chiTietSanPhamRepository.findLowStockActiveVariants(Math.max(0, threshold), pageable)
+                .map(ChiTietSanPhamService::toResponse);
+    }
+
     public static ChiTietSanPhamResponse toResponse(ChiTietSanPham ct) {
         ChiTietSanPhamResponse.ChiTietSanPhamResponseBuilder b = ChiTietSanPhamResponse.builder()
                 .id(ct.getId())
@@ -73,7 +80,9 @@ public class ChiTietSanPhamService {
             b.idSanPham(sp.getId()).maSanPham(sp.getMa()).tenSanPham(sp.getTenSanPham());
         }
         if (ct.getIdMauSac() != null) {
-            b.idMauSac(ct.getIdMauSac().getId()).tenMauSac(ct.getIdMauSac().getTenMauSac());
+            b.idMauSac(ct.getIdMauSac().getId())
+                    .tenMauSac(ct.getIdMauSac().getTenMauSac())
+                    .maMauSacHex(ct.getIdMauSac().getMaMauSacHex());
         }
         if (ct.getIdKichCo() != null) {
             b.idKichCo(ct.getIdKichCo().getId()).tenKichCo(ct.getIdKichCo().getTenKichCo());
@@ -290,21 +299,18 @@ public class ChiTietSanPhamService {
         return info != null ? info.getDiscountedPrice() : chiTietSanPham.getGiaBan();
     }
 
-    /**
-     * Tính giá sau các đợt giảm giá đang chạy: các đợt phần trăm lấy trung bình phần trăm (giới hạn
-     * bởi tổng mức giảm tối đa), các đợt giảm tiền cộng dồn. Trả null nếu không có giảm giá.
-     */
+    /** Chỉ áp dụng một đợt tốt nhất cho mỗi biến thể; không cộng dồn các đợt. */
     public DiscountInfo getDiscountInfo(ChiTietSanPham chiTietSanPham) {
-        List<ChiTietDotGiamGia> activeDiscounts = chiTietDotGiamGiaRepository.findActiveDiscountsByProductDetail(chiTietSanPham.getId());
+        List<ChiTietDotGiamGia> activeDiscounts = chiTietDotGiamGiaRepository.findActiveDiscountsByProductDetail(
+                chiTietSanPham.getId(), LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
         if (activeDiscounts.isEmpty()) {
             return null;
         }
 
         BigDecimal originalPrice = chiTietSanPham.getGiaBan();
-        LocalDate today = LocalDate.now();
-        List<DotGiamGia> percentageDiscounts = new ArrayList<>();
-        List<DotGiamGia> fixedAmountDiscounts = new ArrayList<>();
-        List<String> campaignNames = new ArrayList<>();
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        BigDecimal bestPrice = originalPrice;
+        DotGiamGia bestCampaign = null;
 
         for (ChiTietDotGiamGia chiTietDiscount : activeDiscounts) {
             DotGiamGia discount = chiTietDiscount.getIdDotGiamGia();
@@ -312,47 +318,33 @@ public class ChiTietSanPhamService {
                     && discount.getNgayBatDau() != null && discount.getNgayKetThuc() != null
                     && !discount.getNgayBatDau().isAfter(today)
                     && !discount.getNgayKetThuc().isBefore(today)) {
-                campaignNames.add(discount.getTenDotGiamGia());
-                if ("PHAN_TRAM".equals(discount.getLoaiGiamGiaApDung())) {
-                    percentageDiscounts.add(discount);
-                } else {
-                    fixedAmountDiscounts.add(discount);
+                BigDecimal candidate = calculateCampaignPrice(discount, originalPrice);
+                if (candidate.compareTo(bestPrice) < 0 ||
+                        (candidate.compareTo(bestPrice) == 0 && bestCampaign != null &&
+                                discount.getId() != null && bestCampaign.getId() != null &&
+                                discount.getId() < bestCampaign.getId())) {
+                    bestPrice = candidate;
+                    bestCampaign = discount;
                 }
             }
         }
 
-        if (percentageDiscounts.isEmpty() && fixedAmountDiscounts.isEmpty()) {
-            return null;
-        }
+        return bestCampaign == null ? null :
+                new DiscountInfo(originalPrice, bestPrice, bestCampaign.getTenDotGiamGia());
+    }
 
-        BigDecimal finalPrice = originalPrice;
-        if (!percentageDiscounts.isEmpty()) {
-            BigDecimal totalPercentage = BigDecimal.ZERO;
-            BigDecimal totalMaxDiscount = BigDecimal.ZERO;
-            for (DotGiamGia discount : percentageDiscounts) {
-                totalPercentage = totalPercentage.add(discount.getGiaTriGiamGia());
-                if (discount.getSoTienGiamToiDa() != null) {
-                    totalMaxDiscount = totalMaxDiscount.add(discount.getSoTienGiamToiDa());
-                }
-            }
-            BigDecimal averagePercentage = totalPercentage.divide(BigDecimal.valueOf(percentageDiscounts.size()), 2, RoundingMode.HALF_UP);
-            BigDecimal discountAmount = originalPrice.multiply(averagePercentage.divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP));
-            if (totalMaxDiscount.compareTo(BigDecimal.ZERO) > 0 && discountAmount.compareTo(totalMaxDiscount) > 0) {
-                discountAmount = totalMaxDiscount;
-            }
-            finalPrice = finalPrice.subtract(discountAmount);
+    static BigDecimal calculateCampaignPrice(DotGiamGia campaign, BigDecimal originalPrice) {
+        if (originalPrice == null || campaign.getGiaTriGiamGia() == null) {
+            return originalPrice;
         }
-        for (DotGiamGia discount : fixedAmountDiscounts) {
-            finalPrice = finalPrice.subtract(discount.getGiaTriGiamGia());
+        BigDecimal discount = "PHAN_TRAM".equalsIgnoreCase(campaign.getLoaiGiamGiaApDung())
+                ? originalPrice.multiply(campaign.getGiaTriGiamGia()).divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP)
+                : campaign.getGiaTriGiamGia();
+        if (campaign.getSoTienGiamToiDa() != null) {
+            discount = discount.min(campaign.getSoTienGiamToiDa());
         }
-        if (finalPrice.compareTo(BigDecimal.ZERO) < 0) {
-            finalPrice = BigDecimal.ZERO;
-        }
-        finalPrice = finalPrice.setScale(0, RoundingMode.HALF_UP);
-        if (finalPrice.compareTo(originalPrice) == 0) {
-            return null;
-        }
-        return new DiscountInfo(originalPrice, finalPrice, String.join(" + ", campaignNames));
+        return originalPrice.subtract(discount.max(BigDecimal.ZERO)).max(BigDecimal.ZERO)
+                .setScale(0, RoundingMode.HALF_UP);
     }
 
     public static class DiscountInfo {

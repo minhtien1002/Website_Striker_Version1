@@ -1,17 +1,23 @@
 <template>
-  <div class="st-page">
+  <div class="st-page fg-catalog">
     <!-- Header Section -->
     <header class="st-hero">
       <span class="st-hero__jersey" aria-hidden="true">10</span>
-      <div class="st-container">
-        <div class="st-eyebrow">
-          <span class="st-eyebrow__bar"></span>
-          <span>Kho áo STRIKER</span>
+      <div class="st-container st-hero__inner fg-catalog__head">
+        <div class="fg-catalog__title">
+          <div class="st-eyebrow">
+            <span class="st-eyebrow__bar"></span>
+            <span>{{ isSalePage ? 'ƯU ĐÃI ĐANG CHẠY' : 'BỘ SƯU TẬP' }}</span>
+          </div>
+          <h1 class="st-display">{{ isSalePage ? 'Đang giảm giá' : 'Tất cả sản phẩm' }}</h1>
+          <p class="st-lead">{{ isLoading ? 'Đang tải sản phẩm…' : `${filteredProducts.length} sản phẩm phù hợp` }}</p>
         </div>
-        <h1 class="st-display">SẢN PHẨM</h1>
-        <p class="st-lead">
-          Áo thể thao cho sân cỏ, đường chạy và phòng tập. Lọc theo thể loại, size và mức giá để tìm đúng chiếc áo bạn cần.
-        </p>
+        <div class="fg-sort-controls" role="group" aria-label="Sắp xếp sản phẩm">
+          <span>Sắp xếp</span>
+          <button v-for="option in sortOptions" :key="option.value" type="button"
+            :class="{ 'is-active': sortBy === option.value }" :aria-pressed="sortBy === option.value"
+            @click="setSortBy(option.value)">{{ option.label }}</button>
+        </div>
       </div>
     </header>
 
@@ -22,7 +28,12 @@
           <div class="st-sidebar__inner">
             <!-- Filter Header -->
             <div class="st-sidebar__head">
-              <h2 class="st-sidebar__title">Bộ lọc</h2>
+              <h2 class="st-sidebar__title">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 7h9m4 0h3M4 17h3m4 0h9M13 4v6M7 14v6" />
+                </svg>
+                Bộ lọc
+              </h2>
               <button @click="clearAllFilters" class="st-clear">Xóa tất cả</button>
             </div>
 
@@ -39,43 +50,28 @@
               </div>
             </div>
 
-            <!-- Lọc theo thể loại -->
-            <div v-if="availableSports.length > 0" class="st-group">
-              <span class="st-label">Thể loại</span>
-              <div class="st-chips">
-                <button v-for="sport in availableSports" :key="sport" @click="toggleSportFilter(sport)"
-                  :class="['st-chip', { 'is-active': selectedSports.includes(sport) }]">
-                  {{ sport }}
-                </button>
-              </div>
-            </div>
-
-            <!-- Brand Filter -->
-            <div class="st-group">
-              <span class="st-label">Thương hiệu</span>
-              <div class="st-checklist">
-                <label class="st-check">
-                  <input type="checkbox" v-model="selectedBrands" value="" @change="filterProducts" />
-                  <span>Tất cả thương hiệu</span>
-                </label>
-                <label v-for="brand in brands" :key="brand" class="st-check">
-                  <input type="checkbox" :value="brand" v-model="selectedBrands" @change="filterProducts" />
-                  <span>{{ brand }}</span>
+            <!-- Danh mục: giới hạn số dòng ban đầu để bộ lọc đầy đủ nhưng không dày đặc. -->
+            <details v-if="availableSports.length > 0" class="st-group fg-category-filter" open>
+              <summary class="st-label">Danh mục</summary>
+              <div class="fg-category-list">
+                <label v-for="sport in visibleSports" :key="sport" class="st-check fg-category-option">
+                  <input type="checkbox" :checked="selectedSports.includes(sport)" @change="toggleSportFilter(sport)" />
+                  <span>{{ formatCategory(sport) }}</span>
+                  <small>{{ categoryCount(sport) }}</small>
                 </label>
               </div>
-            </div>
+              <button v-if="availableSports.length > categoryPreviewCount" class="fg-filter-more" type="button" @click="showAllSports = !showAllSports">
+                {{ showAllSports ? 'Thu gọn danh mục' : `Xem tất cả ${availableSports.length} danh mục` }}
+              </button>
+            </details>
 
             <!-- Price Range Filter -->
             <div class="st-group">
               <span class="st-label">Khoảng giá</span>
-              <div class="st-checklist">
-                <label v-for="range in priceRanges" :key="range.value" class="st-check">
-                  <input type="radio" name="st-price" :value="range.value" v-model="priceRange"
-                    @change="filterProducts" />
-                  <span>{{ range.label }}</span>
-                </label>
+              <div class="fg-price-slider" aria-label="Điều chỉnh khoảng giá">
+                <input type="range" :min="priceFloor" :max="priceCeiling" :value="giaTu === '' ? priceFloor : giaTu" aria-label="Giá thấp nhất" @input="onSliderPrice('min', $event.target.value)" />
+                <input type="range" :min="priceFloor" :max="priceCeiling" :value="giaDen === '' ? priceCeiling : giaDen" aria-label="Giá cao nhất" @input="onSliderPrice('max', $event.target.value)" />
               </div>
-              <!-- Tự nhập khoảng giá; nhập vào đây sẽ bỏ chọn mức giá có sẵn -->
               <div class="st-price-range">
                 <input v-model="giaTu" type="number" min="0" step="10000" class="st-search__input" placeholder="Từ (đ)"
                   @input="onCustomPrice" />
@@ -87,11 +83,13 @@
             </div>
 
             <!-- Color Filter -->
-            <div class="st-group">
+            <div class="st-group fg-color-filter">
               <span class="st-label">Màu sắc</span>
               <div class="st-chips">
                 <button v-for="color in availableColors" :key="color.code" @click="toggleColorFilter(color.code)"
-                  :class="['st-chip', { 'is-active': selectedColors.includes(color.code) }]">{{ color.name }}</button>
+                  :class="['st-chip', { 'is-active': selectedColors.includes(color.code) }]"
+                  :style="{ '--swatch-display': getSwatchColor(color.code) }" :aria-pressed="selectedColors.includes(color.code)"
+                  :aria-label="`Lọc màu ${color.name}`" :title="color.name"></button>
               </div>
               <div v-if="selectedColors.length > 0" class="st-tags">
                 <span v-for="colorCode in selectedColors" :key="colorCode" class="st-tag">
@@ -112,21 +110,32 @@
               </div>
             </div>
 
-            <!-- Sort Options -->
-            <div class="st-group st-group--last">
-              <label class="st-label" for="st-sort">Sắp xếp theo</label>
-              <div class="st-field st-field--select">
-                <select id="st-sort" v-model="sortBy" @change="filterProducts" class="st-select">
-                  <option value="name">Tên sản phẩm</option>
-                  <option value="price-asc">Giá tăng dần</option>
-                  <option value="price-desc">Giá giảm dần</option>
-                  <option value="newest">Mới nhất</option>
-                </select>
-                <svg class="st-field__caret" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path>
-                </svg>
+            <details v-if="availableMaterials.length > 0" class="st-group fg-material-filter" open>
+              <summary class="st-label">Chất liệu</summary>
+              <div class="st-checklist">
+                <label v-for="material in availableMaterials" :key="material" class="st-check">
+                  <input type="checkbox" :checked="selectedMaterials.includes(material)" @change="toggleMaterialFilter(material)" />
+                  <span>{{ material }}</span>
+                  <small>{{ materialCount(material) }}</small>
+                </label>
               </div>
-            </div>
+            </details>
+
+            <!-- Thương hiệu là bộ lọc bổ sung, giữ khả năng lọc nhưng để gọn khỏi bố cục Figma mặc định. -->
+            <details class="st-group fg-brand-filter">
+              <summary class="st-label">Thương hiệu</summary>
+              <div class="st-checklist">
+                <label class="st-check">
+                  <input type="checkbox" v-model="selectedBrands" value="" @change="filterProducts" />
+                  <span>Tất cả thương hiệu</span>
+                </label>
+                <label v-for="brand in brands" :key="brand" class="st-check">
+                  <input type="checkbox" :value="brand" v-model="selectedBrands" @change="filterProducts" />
+                  <span>{{ brand }}</span>
+                </label>
+              </div>
+            </details>
+
           </div>
         </aside>
 
@@ -144,49 +153,74 @@
           </div>
 
           <!-- Empty state -->
-          <div v-if="filteredProducts.length === 0" class="st-empty">
+          <div v-if="isLoading" class="st-empty" role="status">
+            <p class="st-empty__title">Đang tải sản phẩm</p>
+            <p class="st-empty__hint">Danh sách sẽ xuất hiện ngay sau khi tải xong.</p>
+          </div>
+          <div v-else-if="loadError" class="st-empty" role="alert">
+            <p class="st-empty__title">Không tải được sản phẩm</p>
+            <p class="st-empty__hint">{{ loadError }}</p>
+            <button @click="fetchProducts" class="st-btn st-btn--primary">Thử tải lại</button>
+          </div>
+          <div v-else-if="filteredProducts.length === 0" class="st-empty">
             <p class="st-empty__title">Không có áo nào khớp bộ lọc</p>
             <p class="st-empty__hint">Bỏ bớt một vài điều kiện, hoặc xóa tất cả để xem lại toàn bộ kho áo.</p>
             <button @click="clearAllFilters" class="st-btn st-btn--primary">Xóa tất cả bộ lọc</button>
           </div>
 
           <!-- Grid -->
-          <div v-else class="st-grid">
+          <TransitionGroup v-else name="store-list" tag="div" class="st-grid">
             <article v-for="product in paginatedProducts" :key="product.id" class="st-card"
               @click="goToProductDetail(product.id)">
               <!-- Product Image -->
               <div class="st-card__media">
                 <img :src="product.imageUrl" :alt="product.name" class="st-card__img" @error="handleImageError" />
 
-                <span :class="['st-badge', product.status === 'Đang kinh doanh' ? 'st-badge--live' : 'st-badge--off']">
-                  {{ product.status }}
+                <span v-if="product.stock === 0" class="st-badge st-badge--off">
+                  Hết hàng
+                </span>
+                <span v-else-if="product.stock <= 5" class="st-badge st-badge--stock-low">
+                  Sắp hết hàng
                 </span>
 
-                <span v-if="product.hasDiscount && product.campaignName" class="st-badge st-badge--deal">
-                  {{ product.campaignName }}
+                <span v-if="hasPriceReduction(product)" class="st-badge st-badge--deal" :title="product.campaignName || 'Đang giảm giá'">
+                  -{{ discountPercent(product) }}%
                 </span>
-                <span v-else-if="product.discount" class="st-badge st-badge--deal">
-                  -{{ product.discount }}%
+                <span v-else-if="product.hasDiscount && product.campaignName" class="st-badge st-badge--deal" :title="product.campaignName">
+                  Ưu đãi
                 </span>
+                <button @click.stop="toggleFavorite(product)"
+                  :class="['st-card-favorite', { 'is-fav': product.isFavorite }]"
+                  :aria-label="product.isFavorite ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích'">
+                  <svg :fill="product.isFavorite ? 'currentColor' : 'none'" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z">
+                    </path>
+                  </svg>
+                </button>
               </div>
 
               <!-- Product Info -->
               <div class="st-card__body">
-                <p class="st-card__brand">{{ product.brand }}</p>
+                <p class="st-card__brand">
+                  {{ formatCategory(product.danhMuc) }}<span v-if="product.brand"> · {{ product.brand }}</span>
+                </p>
                 <h3 class="st-card__name">{{ product.name }}</h3>
 
                 <!-- Price -->
                 <div class="st-price">
-                  <span class="st-price__now">{{ formatPrice(product.price) }}</span>
-                  <span v-if="product.originalPrice && product.originalPrice !== product.price" class="st-price__was">
+                  <span :class="['st-price__now', { 'is-discounted': hasPriceReduction(product) }]">{{ formatPrice(product.price) }}</span>
+                  <span v-if="hasPriceReduction(product)" class="st-price__was">
                     {{ formatPrice(product.originalPrice) }}
                   </span>
                 </div>
 
                 <!-- Colors -->
-                <p v-if="product.colors && product.colors.length > 0" class="st-card__more">
-                  Màu: {{ product.colors.slice(0, 4).join(', ') }}<span v-if="product.colors.length > 4"> +{{ product.colors.length - 4 }}</span>
-                </p>
+                <div v-if="product.colors && product.colors.length > 0" class="fg-card-colors" aria-label="Màu có sẵn">
+                  <span v-for="color in product.colors.slice(0, 5)" :key="color" class="fg-card-color"
+                    :style="{ '--swatch-display': getSwatchColor(color) }" :title="color" :aria-label="color"></span>
+                  <span v-if="product.colors.length > 5" class="fg-card-colors__more">+{{ product.colors.length - 5 }}</span>
+                </div>
 
                 <!-- Stock Info -->
                 <p :class="['st-stock', stockClass(product.stock)]">
@@ -210,19 +244,10 @@
                     <button @click.stop="buyNow(product)" class="st-btn st-btn--primary">Mua ngay</button>
                   </template>
 
-                  <button @click.stop="toggleFavorite(product)"
-                    :class="['st-btn', 'st-btn--icon', { 'is-fav': product.isFavorite }]"
-                    :aria-label="product.isFavorite ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích'">
-                    <svg :fill="product.isFavorite ? 'currentColor' : 'none'" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z">
-                      </path>
-                    </svg>
-                  </button>
                 </div>
               </div>
             </article>
-          </div>
+          </TransitionGroup>
 
           <!-- Pagination -->
           <nav v-if="totalPages > 1" class="st-pager" aria-label="Phân trang sản phẩm">
@@ -245,16 +270,23 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { productAPI, mapBackendToFrontend } from '../services/productAPI.js'
+import { useFavorites } from '@/composables/useFavorites.js'
+import { useNotification } from '@/composables/useNotification.js'
 
 const router = useRouter()
+const route = useRoute()
+const favorites = useFavorites()
+const { success, error: showError, info } = useNotification()
 
 // Reactive data
 const products = ref([])
 const filteredProducts = ref([])
-const searchQuery = ref('')
+const isLoading = ref(true)
+const loadError = ref('')
+const searchQuery = ref(String(route.query.q || ''))
 const selectedBrands = ref([])
 const priceRange = ref('')
 const giaTu = ref('')
@@ -264,35 +296,56 @@ const giaError = computed(() => {
   if (giaTu.value !== '' && giaDen.value !== '' && Number(giaTu.value) > Number(giaDen.value)) return 'Giá từ phải nhỏ hơn hoặc bằng giá đến'
   return ''
 })
+const priceFloor = computed(() => Math.floor(Math.min(0, ...products.value.map(product => Number(product.price) || 0))))
+const priceCeiling = computed(() => Math.max(1, ...products.value.map(product => Number(product.originalPrice || product.price) || 0)))
 let giaTimer = null
 const onCustomPrice = () => {
   priceRange.value = ''
   clearTimeout(giaTimer)
   giaTimer = setTimeout(() => { if (!giaError.value) filterProducts() }, 350)
 }
+const onSliderPrice = (edge, value) => {
+  const amount = Number(value)
+  priceRange.value = ''
+  if (edge === 'min') giaTu.value = String(Math.min(amount, giaDen.value === '' ? priceCeiling.value : Number(giaDen.value)))
+  else giaDen.value = String(Math.max(amount, giaTu.value === '' ? priceFloor.value : Number(giaTu.value)))
+  filterProducts()
+}
 const selectedColors = ref([])
 const selectedSizes = ref([])
 const selectedSports = ref([])
+const selectedMaterials = ref([])
+const saleOnly = ref(route.name === 'discounts' || route.query.sale === '1')
+const isSalePage = computed(() => route.name === 'discounts' || route.query.sale === '1')
 const sidebarOpen = ref(false)
-const sortBy = ref('name')
+const showAllSports = ref(false)
+const categoryPreviewCount = 5
 const currentPage = ref(1)
 const itemsPerPage = 12
+const sortBy = ref('newest')
+const sortOptions = [
+  { value: 'newest', label: 'Mới nhất' },
+  { value: 'best-selling', label: 'Bán chạy' },
+  { value: 'price-asc', label: 'Giá tăng dần' },
+  { value: 'price-desc', label: 'Giá giảm dần' }
+]
 const brands = ref([])
-// Mã màu (hex) -> tên màu THẬT lấy từ DB, gom lại từ dữ liệu sản phẩm khi tải trang.
+// Tên/mã màu thật từ dữ liệu sản phẩm, gom lại sau khi tải.
 const colorNameByCode = ref({})
+const colorHexByName = ref({})
 const availableColors = ref([])
 const availableSizes = ref([])
 const availableSports = ref([])
-
-// Khoảng giá theo mặt bằng giá áo thể thao
-const priceRanges = ref([
-  { value: '', label: 'Tất cả giá' },
-  { value: '0-300000', label: 'Dưới 300.000đ' },
-  { value: '300000-500000', label: '300.000đ - 500.000đ' },
-  { value: '500000-800000', label: '500.000đ - 800.000đ' },
-  { value: '800000-1200000', label: '800.000đ - 1.200.000đ' },
-  { value: '1200000-999999999', label: 'Trên 1.200.000đ' }
-])
+const availableMaterials = ref([])
+const categoryCount = (sport) => products.value.filter(product => product.danhMuc === sport).length
+const materialCount = (material) => products.value.filter(product => (product.materials || []).includes(material)).length
+const visibleSports = computed(() => {
+  if (showAllSports.value) return availableSports.value
+  const preview = availableSports.value.slice(0, categoryPreviewCount)
+  const selectedOutsidePreview = selectedSports.value.filter(sport => !preview.includes(sport))
+  return [...preview, ...selectedOutsidePreview]
+})
+const formatCategory = (name) => String(name || '').toLocaleLowerCase('vi-VN').replace(/(^|\s)\p{L}/gu, letter => letter.toLocaleUpperCase('vi-VN'))
 
 // Thứ tự size áo chuẩn STRIKER
 const SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', '3XL', '4XL', '5XL']
@@ -334,6 +387,8 @@ const stockClass = (stock) => {
 
 // Methods
 const fetchProducts = async () => {
+  isLoading.value = true
+  loadError.value = ''
   try {
     const response = await productAPI.getProducts({ page: 0, size: 9999 })
 
@@ -344,11 +399,12 @@ const fetchProducts = async () => {
       const discountMap = new Map()
       allProductDetails.forEach(detail => {
         const productId = detail.idSanPham
-        if (productId && detail.hasDiscount && detail.giaGiamGia) {
+        if (productId && detail.hasDiscount && Number(detail.giaBan) > 0 && Number(detail.giaGiamGia) > 0 && Number(detail.giaGiamGia) < Number(detail.giaBan)) {
           if (!discountMap.has(productId)) {
             discountMap.set(productId, [])
           }
           discountMap.get(productId).push({
+            giaBan: detail.giaBan,
             giaGiamGia: detail.giaGiamGia,
             tenDotGiamGia: detail.tenDotGiamGia,
             hasDiscount: detail.hasDiscount
@@ -364,6 +420,7 @@ const fetchProducts = async () => {
             if (!product.chiTietSanPhams) product.chiTietSanPhams = []
             variantsWithDiscount.forEach(discount => {
               product.chiTietSanPhams.push({
+                giaBan: discount.giaBan,
                 giaGiamGia: discount.giaGiamGia,
                 tenDotGiamGia: discount.tenDotGiamGia,
                 hasDiscount: discount.hasDiscount
@@ -383,13 +440,13 @@ const fetchProducts = async () => {
       .map((obj) => {
         const mappedProduct = mapBackendToFrontend.product(obj)
         // Có đợt giảm giá: hiện giá sau giảm, giá gốc gạch ngang
-        const coGiam = mappedProduct.hasDiscount && mappedProduct.discountPrice
+        const coGiam = mappedProduct.hasDiscount && Number(mappedProduct.discountPrice) > 0
         return {
           ...mappedProduct,
           price: coGiam ? mappedProduct.discountPrice : mappedProduct.price,
-          originalPrice: coGiam ? mappedProduct.price : null,
+          originalPrice: coGiam ? (mappedProduct.discountOriginalPrice || mappedProduct.price) : null,
           discount: null,
-          isFavorite: false
+          isFavorite: favorites.isFavorite(mappedProduct.id)
         }
       })
 
@@ -401,19 +458,34 @@ const fetchProducts = async () => {
     products.value.forEach(product => {
       if (product.danhMuc) sportSet.add(product.danhMuc)
     })
-    availableSports.value = Array.from(sportSet).sort((a, b) => a.localeCompare(b))
+    availableSports.value = Array.from(sportSet).sort((a, b) => categoryCount(b) - categoryCount(a) || a.localeCompare(b))
+    const categoryFromRoute = String(route.query.category || '')
+    selectedSports.value = categoryFromRoute && availableSports.value.includes(categoryFromRoute) ? [categoryFromRoute] : []
+    showAllSports.value = selectedSports.value.some(sport => !availableSports.value.slice(0, categoryPreviewCount).includes(sport))
+    saleOnly.value = isSalePage.value
 
-    // Màu sắc - dùng tên màu THẬT lấy từ DB (colorDetails) thay vì đoán qua bảng tra cứu
-    // hex cứng, tránh hiển thị nhầm thành "Màu khác" cho các màu không có trong bảng đó.
+    const materialSet = new Set()
+    products.value.forEach(product => (product.materials || []).forEach(material => materialSet.add(material)))
+    availableMaterials.value = Array.from(materialSet).sort((a, b) => a.localeCompare(b, 'vi'))
+
+    // Tên và mã hiển thị màu đều lấy từ DB; không suy đoán mã HEX từ tên.
     const colorSet = new Set()
+    const colorHexByNameNext = {}
+    const colorNameByCodeNext = {}
     products.value.forEach(product => {
-      (product.colors || []).forEach(color => colorSet.add(color));
-      (product.colorDetails || []).forEach(c => { if (c.code) colorNameByCode.value[c.code] = c.name })
+      (product.colors || []).forEach(color => colorSet.add(color))
+      ;(product.colorDetails || []).forEach(color => {
+        if (!color.name) return
+        const hex = String(color.hex || '').trim()
+        colorHexByNameNext[color.name] = /^#[\da-f]{6}$/i.test(hex) ? hex.toUpperCase() : null
+        colorNameByCodeNext[color.name] = color.name
+        if (color.code) colorNameByCodeNext[color.code] = color.name
+      })
     })
-    availableColors.value = Array.from(colorSet).map(colorCode => ({
-      name: getColorName(colorCode),
-      code: colorCode
-    })).sort((a, b) => a.name.localeCompare(b.name))
+    colorHexByName.value = colorHexByNameNext
+    colorNameByCode.value = colorNameByCodeNext
+    availableColors.value = Array.from(colorSet).map(colorName => ({ name: colorName, code: colorName }))
+      .sort((a, b) => a.name.localeCompare(b.name))
 
     // Size áo
     const sizeSet = new Set()
@@ -428,7 +500,10 @@ const fetchProducts = async () => {
     products.value = []
     brands.value = []
     availableSports.value = []
+    loadError.value = err?.response?.data?.message || err?.message || 'Vui lòng kiểm tra kết nối rồi thử lại.'
     filterProducts()
+  } finally {
+    isLoading.value = false
   }
 }
 
@@ -441,7 +516,10 @@ const filterProducts = () => {
     filtered = filtered.filter(product =>
       (product.tenSanPham || product.name || '').toLowerCase().includes(keyword) ||
       (product.brand || '').toLowerCase().includes(keyword) ||
-      (product.ma || '').toLowerCase().includes(keyword)
+      (product.ma || '').toLowerCase().includes(keyword) ||
+      (product.danhMuc || '').toLowerCase().includes(keyword) ||
+      (product.colors || []).some(color => String(color).toLowerCase().includes(keyword)) ||
+      (product.materials || []).some(material => String(material).toLowerCase().includes(keyword))
     )
   }
 
@@ -471,6 +549,14 @@ const filterProducts = () => {
     )
   }
 
+  if (selectedMaterials.value.length > 0) {
+    filtered = filtered.filter(product =>
+      (product.materials || []).some(material => selectedMaterials.value.includes(material))
+    )
+  }
+
+  if (saleOnly.value) filtered = filtered.filter(product => Boolean(product.hasDiscount || product.originalPrice))
+
   // Filter by price range
   if (priceRange.value) {
     const [min, max] = priceRange.value.split('-').map(Number)
@@ -481,32 +567,28 @@ const filterProducts = () => {
     filtered = filtered.filter(product => product.price >= min && product.price <= max)
   }
 
-  // Sort products
-  switch (sortBy.value) {
-    case 'price-asc':
-      filtered.sort((a, b) => a.price - b.price)
-      break
-    case 'price-desc':
-      filtered.sort((a, b) => b.price - a.price)
-      break
-    case 'newest':
-      filtered.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-      break
-    default:
-      filtered.sort((a, b) =>
-        (a.name || a.tenSanPham || '').localeCompare(b.name || b.tenSanPham || '')
-      )
-  }
+  filtered.sort((a, b) => {
+    if (sortBy.value === 'price-asc') return Number(a.price || 0) - Number(b.price || 0)
+    if (sortBy.value === 'price-desc') return Number(b.price || 0) - Number(a.price || 0)
+    if (sortBy.value === 'best-selling') {
+      return Number(b.soLuongDaBan || 0) - Number(a.soLuongDaBan || 0)
+        || new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+    }
+    return new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+  })
 
   filteredProducts.value = filtered
   currentPage.value = 1
 }
 
 const formatPrice = (price) => {
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND'
-  }).format(price)
+  return `${new Intl.NumberFormat('vi-VN').format(Number(price) || 0)}đ`
+}
+
+const setSortBy = (value) => {
+  if (sortBy.value === value) return
+  sortBy.value = value
+  filterProducts()
 }
 
 const addToCart = (product) => {
@@ -522,8 +604,24 @@ const buyNow = (product) => {
   }
 }
 
-const toggleFavorite = (product) => {
-  product.isFavorite = !product.isFavorite
+const toggleFavorite = async (product) => {
+  try {
+    product.isFavorite = await favorites.toggle(product.id)
+    success(product.isFavorite ? 'Đã thêm vào danh sách yêu thích.' : 'Đã bỏ khỏi danh sách yêu thích.')
+  } catch (cause) {
+    const message = cause?.response?.data?.message || cause?.message
+    if (cause?.response?.status === 401) {
+      info('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để lưu sản phẩm yêu thích.')
+      router.push({ path: '/auth', query: { redirect: router.currentRoute.value.fullPath } })
+      return
+    }
+    if (message?.includes('đăng nhập')) {
+      info('Vui lòng đăng nhập để lưu sản phẩm yêu thích.')
+      router.push({ path: '/auth', query: { redirect: router.currentRoute.value.fullPath } })
+      return
+    }
+    showError(message || 'Không thể cập nhật danh sách yêu thích.')
+  }
 }
 
 // Ảnh dự phòng khi link ảnh áo bị hỏng
@@ -533,7 +631,7 @@ const FALLBACK_IMAGE =
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
       <rect width="400" height="300" fill="#10141a"/>
       <path d="M150 90 L120 105 L132 140 L148 134 L148 215 L252 215 L252 134 L268 140 L280 105 L250 90 L225 100 A28 20 0 0 1 175 100 Z"
-            fill="none" stroke="#ff3b18" stroke-width="4" stroke-linejoin="round"/>
+            fill="none" stroke="#a8372a" stroke-width="4" stroke-linejoin="round"/>
       <text x="200" y="262" fill="#8c98a8" font-family="Arial, sans-serif" font-size="17"
             font-weight="bold" letter-spacing="4" text-anchor="middle">STRIKER</text>
     </svg>
@@ -549,35 +647,23 @@ const goToProductDetail = (productId) => {
   router.push(`/product/${productId}`)
 }
 
+const hasPriceReduction = (product) => Number(product?.originalPrice) > 0 && Number(product?.price) > 0 && Number(product.originalPrice) > Number(product.price)
+const discountPercent = (product) => hasPriceReduction(product)
+  ? Math.round((1 - Number(product.price) / Number(product.originalPrice)) * 100)
+  : 0
+
+const getSwatchColor = (value) => {
+  const raw = String(value || '').trim()
+  if (/^#[\da-f]{6}$/i.test(raw)) return raw
+  return colorHexByName.value[raw] || '#b8b8b5'
+}
+
 const getColorName = (color) => {
-  const colorNames = {
-    '#000000': 'Đen',
-    '#FFFFFF': 'Trắng',
-    '#FF0000': 'Đỏ',
-    '#0066CC': 'Xanh dương',
-    '#FFD700': 'Vàng',
-    '#32CD32': 'Xanh lá',
-    '#FF69B4': 'Hồng',
-    '#800080': 'Tím',
-    '#FFA500': 'Cam',
-    '#8B4513': 'Nâu',
-    '#708090': 'Xám',
-    '#DC143C': 'Đỏ đậm',
-    '#000080': 'Xanh navy',
-    '#FF1493': 'Hồng đậm',
-    '#00CED1': 'Xanh ngọc',
-    '#228B22': 'Xanh lá đậm',
-    '#FF4500': 'Đỏ cam',
-    '#4B0082': 'Tím đậm',
-    '#CD853F': 'Nâu cát',
-    '#20B2AA': 'Xanh lam',
-    '#B22222': 'Đỏ gạch'
-  }
-  // Ưu tiên tên màu THẬT lấy từ DB (bắt cả khi hex viết hoa/thường khác nhau), chỉ dùng
-  // bảng tra cứu cứng và nhãn chung "Màu khác" khi không có dữ liệu thật cho mã màu này.
-  const realName = colorNameByCode.value[color]
-    || Object.entries(colorNameByCode.value).find(([code]) => code?.toLowerCase() === color?.toLowerCase())?.[1]
-  return realName || colorNames[color] || colorNames[color?.toUpperCase()] || 'Màu khác'
+  const raw = String(color || '').trim()
+  const realName = colorNameByCode.value[raw]
+    || Object.entries(colorNameByCode.value).find(([code]) => code?.toLowerCase() === raw.toLowerCase())?.[1]
+  if (realName) return realName
+  return /^#/i.test(raw) ? 'Màu chưa đặt tên' : (raw || 'Màu khác')
 }
 
 // Toggle functions for filters
@@ -621,21 +707,48 @@ const goToPage = (page) => {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
+const toggleMaterialFilter = (material) => {
+  const index = selectedMaterials.value.indexOf(material)
+  if (index > -1) selectedMaterials.value.splice(index, 1)
+  else selectedMaterials.value.push(material)
+  filterProducts()
+}
+
 const clearAllFilters = () => {
   searchQuery.value = ''
   selectedBrands.value = []
   selectedColors.value = []
   selectedSizes.value = []
   selectedSports.value = []
+  selectedMaterials.value = []
+  showAllSports.value = false
+  saleOnly.value = isSalePage.value
   priceRange.value = ''
   giaTu.value = ''
   giaDen.value = ''
-  sortBy.value = 'name'
   filterProducts()
 }
 
+watch(() => route.query.q, (query) => {
+  searchQuery.value = String(query || '')
+  filterProducts()
+})
+
+watch(() => [route.name, route.query.sale], () => {
+  saleOnly.value = isSalePage.value
+  filterProducts()
+})
+
+watch(() => route.query.category, (category) => {
+  const name = String(category || '')
+  selectedSports.value = name && availableSports.value.includes(name) ? [name] : []
+  filterProducts()
+})
+
 onMounted(() => {
-  fetchProducts()
+  favorites.refresh()
+    .catch((cause) => console.warn('Không thể tải yêu thích, tiếp tục tải sản phẩm:', cause))
+    .finally(fetchProducts)
 })
 </script>
 
@@ -644,19 +757,19 @@ onMounted(() => {
 .st-price-range { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
 .st-price-range input { width: 100%; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid #d7dde5; background: #fff; font: inherit; font-size: .88rem; color: #10141a; }
 .st-price-range input:focus { outline: none; border-color: #10141a; }
-.st-price-error { display: block; margin-top: 6px; font-size: .78rem; color: #ff3b18; }
+.st-price-error { display: block; margin-top: 6px; font-size: .78rem; color: #a8372a; }
 
 .st-page {
-  --ink: #10141a;
-  --ink-soft: #1b212b;
-  --strike: #ff3b18;
-  --cobalt: #1b3bff;
+  --ink: #1c1917;
+  --ink-soft: #292524;
+  --strike: #a8372a;
+  --cobalt: #a8372a;
   --chalk: #ffffff;
-  --mist: #eef1f5;
-  --line: #dde3ea;
-  --steel: #8c98a8;
-  --slate: #4a5563;
-  background: var(--chalk);
+  --mist: #f5f5f4;
+  --line: #e7e5e4;
+  --steel: #78716c;
+  --slate: #57534e;
+  background: var(--mist);
   min-height: 100vh;
 }
 
@@ -682,7 +795,7 @@ onMounted(() => {
   top: 50%;
   right: 3rem;
   transform: translateY(-50%);
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: clamp(8rem, 18vw, 15rem);
   line-height: 0.8;
@@ -697,7 +810,7 @@ onMounted(() => {
   align-items: center;
   gap: 0.75rem;
   margin-bottom: 0.9rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.9rem;
   letter-spacing: 0.22em;
@@ -712,17 +825,17 @@ onMounted(() => {
 }
 
 .st-display {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
-  font-weight: 800;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 600;
   font-size: clamp(2.5rem, 6vw, 4.5rem);
-  line-height: 0.92;
+  line-height: 1.05;
   text-transform: uppercase;
   color: var(--chalk);
   margin: 0 0 0.9rem;
 }
 
 .st-lead {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 1.05rem;
   line-height: 1.6;
   color: var(--steel);
@@ -760,7 +873,7 @@ onMounted(() => {
 }
 
 .st-sidebar__title {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 1.4rem;
   letter-spacing: 0.05em;
@@ -770,7 +883,7 @@ onMounted(() => {
 }
 
 .st-clear {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--strike);
@@ -797,7 +910,7 @@ onMounted(() => {
 .st-label {
   display: block;
   margin-bottom: 0.7rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.85rem;
   letter-spacing: 0.16em;
@@ -824,7 +937,7 @@ onMounted(() => {
 .st-input,
 .st-select {
   width: 100%;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.92rem;
   color: var(--ink);
   background: var(--mist);
@@ -864,7 +977,7 @@ onMounted(() => {
 }
 
 .st-chip {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.85rem;
   letter-spacing: 0.06em;
@@ -899,7 +1012,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.9rem;
   color: var(--slate);
   cursor: pointer;
@@ -947,7 +1060,7 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.78rem;
   color: var(--ink);
   background: var(--mist);
@@ -973,7 +1086,7 @@ onMounted(() => {
 }
 
 .st-size {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.9rem;
   color: var(--ink);
@@ -1005,7 +1118,7 @@ onMounted(() => {
 }
 
 .st-results__text {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 600;
   font-size: 1rem;
   letter-spacing: 0.1em;
@@ -1018,7 +1131,7 @@ onMounted(() => {
 
 .st-filter-toggle {
   display: none;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.9rem;
   letter-spacing: 0.1em;
@@ -1071,7 +1184,7 @@ onMounted(() => {
 .st-badge {
   position: absolute;
   top: 0.6rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.72rem;
   letter-spacing: 0.1em;
@@ -1095,7 +1208,7 @@ onMounted(() => {
 }
 
 .st-card__brand {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.78rem;
   letter-spacing: 0.16em;
@@ -1105,7 +1218,7 @@ onMounted(() => {
 }
 
 .st-card__name {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 600;
   font-size: 1rem;
   line-height: 1.35;
@@ -1126,14 +1239,14 @@ onMounted(() => {
 }
 
 .st-price__now {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 1.35rem;
   color: var(--ink);
 }
 
 .st-price__was {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.85rem;
   color: var(--steel);
   text-decoration: line-through;
@@ -1154,13 +1267,13 @@ onMounted(() => {
 }
 
 .st-card__more {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.75rem;
   color: var(--steel);
 }
 
 .st-stock {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.85rem;
   font-weight: 500;
   margin: 0 0 0.85rem;
@@ -1178,7 +1291,7 @@ onMounted(() => {
 
 /* ===== Nút ===== */
 .st-btn {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.95rem;
   letter-spacing: 0.1em;
@@ -1238,7 +1351,7 @@ onMounted(() => {
 }
 
 .st-empty__title {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 1.6rem;
   text-transform: uppercase;
@@ -1247,7 +1360,7 @@ onMounted(() => {
 }
 
 .st-empty__hint {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   color: var(--slate);
   margin: 0 0 1.5rem;
 }
@@ -1264,7 +1377,7 @@ onMounted(() => {
 .st-page-num {
   min-width: 2.75rem;
   height: 2.75rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 1rem;
   letter-spacing: 0.06em;

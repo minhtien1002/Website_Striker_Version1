@@ -1,0 +1,436 @@
+/* Shared, deliberately scoped visual system for the customer and employee screens. */
+.people-management-page {
+  width: 100%;
+  min-width: 0;
+  color: #292524;
+  font-family: 'Be Vietnam Pro', sans-serif;
+  font-size: 14px;
+}
+
+.people-management-page .breadcrumb-container {
+  margin-bottom: 18px;
+  border: 1px solid #e8e2dc;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 4px 18px rgb(41 37 36 / 5%);
+}
+
+.people-management-page .breadcrumb-content {
+  min-height: 54px;
+  padding: 10px 20px;
+}
+
+.people-management-page .breadcrumb-actions {
+  gap: 8px;
+}
+
+.people-management-page .breadcrumb-actions .action-btn {
+  min-height: 40px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.people-management-page .breadcrumb-actions .action-btn.primary {
+  border-color: #a8372a;
+  background: #a8372a;
+}
+
+.people-management-page .breadcrumb-actions .action-btn.primary:hover:not(:disabled) {
+  border-color: #872b22;
+  background: #872b22;
+}
+
+.people-management-page .page-info {
+  border-top-color: #eee9e4;
+  background: linear-gradient(110deg, #fff 0%, #faf8f6 100%);
+}
+
+.people-management-page .page-header {
+  align-items: center;
+  gap: 24px;
+  padding: 20px 22px;
+}
+
+.people-management-page .page-title-section {
+  min-width: 240px;
+}
+
+.people-management-page .page-title {
+  margin-bottom: 5px;
+  color: #1c1917;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(2rem, 2.5vw, 2.35rem);
+  font-weight: 500;
+  letter-spacing: -.035em;
+  line-height: 1.12;
+}
+
+.people-management-page .page-title-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 10px;
+  color: #a8372a;
+  background: #f9ece9;
+  font-size: 20px;
+}
+
+.people-management-page .page-description {
+  color: #78716c;
+  font-size: 14px;
+}
+
+.people-management-page .page-stats {
+  gap: 10px;
+}
+
+.people-management-page .stat-item {
+  min-width: 145px;
+  gap: 10px;
+  padding: 11px 14px;
+  border: 1px solid #eee9e4;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.people-management-page .stat-icon {
+  color: #a8372a;
+  font-size: 18px;
+}
+
+.people-management-page .stat-value {
+  color: #292524;
+  font-family: 'Be Vietnam Pro', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.people-management-page .stat-label {
+  color: #78716c;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.people-management-page .management-filter-card,
+.people-management-page .management-list-card {
+  border-color: #e8e2dc;
+  border-radius: 16px;
+  box-shadow: 0 4px 18px rgb(41 37 36 / 4%);
+}
+
+.people-management-page .filter-header {
+  margin-bottom: 14px;
+}
+
+.people-management-page .filter-title {
+  color: #292524;
+  font-family: 'Be Vietnam Pro', sans-serif;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.people-management-page .filter-title iconify-icon {
+  color: #a8372a;
+}
+
+.people-management-page .filter-row {
+  grid-template-columns: minmax(280px, 1.15fr) minmax(340px, 1fr);
+  gap: 20px;
+}
+
+.people-management-page .filter-group {
+  min-width: 0;
+  gap: 7px;
+}
+
+.people-management-page .filter-label {
+  margin: 0;
+  color: #57534e;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.people-management-page .filter-group .filter-input,
+.people-management-page .filter-group .filter-select {
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1px solid #ded8d2;
+  border-radius: 10px;
+  color: #292524;
+  background-color: #fff;
+  font-family: 'Be Vietnam Pro', sans-serif;
+  font-size: 13px;
+}
+
+.people-management-page .filter-group .filter-input:focus,
+.people-management-page .filter-group .filter-select:focus {
+  border-color: #b65a51;
+  box-shadow: 0 0 0 3px rgb(168 55 42 / 10%);
+}
+
+.people-management-page .radio-group {
+  gap: 7px;
+  margin-top: 0;
+}
+
+.people-management-page .radio-option {
+  min-height: 40px;
+  padding: 7px 10px;
+  border-color: #e5dfd9;
+  border-radius: 9px;
+  color: #57534e;
+  font-size: 12px;
+}
+
+.people-management-page .radio-option:has(.radio-input:checked) {
+  border-color: #c77a70;
+  color: #872b22;
+  background: #fbf1ef;
+}
+
+.people-management-page .radio-input {
+  accent-color: #a8372a;
+}
+
+.people-management-page .reset-filter-btn {
+  min-height: 38px;
+  padding: 8px 12px;
+  border-color: #e5dfd9;
+  border-radius: 9px;
+  color: #57534e;
+  background: #fff;
+  font-size: 12px;
+  transition: border-color .18s ease, color .18s ease, background .18s ease;
+}
+
+.people-management-page .reset-filter-btn:hover {
+  transform: none;
+  border-color: #c77a70;
+  color: #872b22;
+  background: #fbf6f4;
+  box-shadow: none;
+}
+
+.people-management-page .management-list-card > div {
+  min-width: 0;
+}
+
+.people-management-page .section-header {
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom-color: #eee9e4;
+}
+
+.people-management-page .section-title {
+  gap: 9px;
+  color: #292524;
+  font-family: 'Be Vietnam Pro', sans-serif;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.people-management-page .section-title iconify-icon {
+  color: #a8372a;
+}
+
+.people-management-page .data-table-container .table-container {
+  overflow-x: auto;
+  border-color: #e8e2dc;
+  border-radius: 12px;
+  scrollbar-color: #c9bdb3 #f7f5f2;
+  scrollbar-width: thin;
+}
+
+.people-management-page .data-table-container .table-container .data-table {
+  min-width: 920px;
+  color: #44403c;
+  font-family: 'Be Vietnam Pro', sans-serif;
+  font-size: 13px;
+}
+
+.people-management-page .data-table-container .table-container .data-table th {
+  padding: 13px 12px;
+  border-bottom-color: #e8e2dc;
+  color: #78716c;
+  background: #faf8f6;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .055em;
+  text-transform: uppercase;
+}
+
+.people-management-page .data-table-container .table-container .data-table td {
+  padding: 13px 12px;
+  border-bottom-color: #f0ece8;
+  color: #57534e;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.people-management-page .data-table-container .table-container .data-table td > * {
+  width: auto;
+  max-width: 100%;
+}
+
+.people-management-page .data-table-container .table-container .data-table tbody tr:hover {
+  background: #fcfaf8;
+}
+
+.people-management-page .action-btn.edit {
+  width: 34px;
+  height: 34px;
+  border: 1px solid #ead9d4;
+  border-radius: 9px;
+  color: #9a382e;
+  background: #fbf1ef;
+}
+
+.people-management-page .action-btn.edit:hover {
+  transform: none;
+  border-color: #c77a70;
+  background: #f7e7e3;
+}
+
+.dark .people-management-page {
+  color: #e7e5e4;
+}
+
+.dark .people-management-page .breadcrumb-container,
+.dark .people-management-page .management-filter-card,
+.dark .people-management-page .management-list-card {
+  border-color: #3f3a36;
+  background: #1f1c1a;
+  box-shadow: 0 6px 22px rgb(0 0 0 / 15%);
+}
+
+.dark .people-management-page .page-info {
+  border-top-color: #3f3a36;
+  background: linear-gradient(110deg, #1f1c1a, #25211e);
+}
+
+.dark .people-management-page .page-title,
+.dark .people-management-page .filter-title,
+.dark .people-management-page .section-title,
+.dark .people-management-page .stat-value {
+  color: #f5f5f4;
+}
+
+.dark .people-management-page .page-description,
+.dark .people-management-page .stat-label,
+.dark .people-management-page .filter-label {
+  color: #c4bdb7;
+}
+
+.dark .people-management-page .stat-item,
+.dark .people-management-page .filter-group .filter-input,
+.dark .people-management-page .filter-group .filter-select,
+.dark .people-management-page .radio-option,
+.dark .people-management-page .reset-filter-btn {
+  border-color: #4a433e;
+  color: #e7e5e4;
+  background: #292522;
+}
+
+.dark .people-management-page .radio-option:has(.radio-input:checked) {
+  border-color: #a85a50;
+  color: #f0b7af;
+  background: #382622;
+}
+
+.dark .people-management-page .section-header {
+  border-bottom-color: #3f3a36;
+}
+
+.dark .people-management-page .data-table-container .table-container {
+  border-color: #3f3a36;
+}
+
+.dark .people-management-page .data-table-container .table-container .data-table th {
+  border-bottom-color: #3f3a36;
+  color: #c4bdb7;
+  background: #292522;
+}
+
+.dark .people-management-page .data-table-container .table-container .data-table td {
+  border-bottom-color: #37312d;
+  color: #e7e5e4;
+}
+
+.dark .people-management-page .data-table-container .table-container .data-table tbody tr:hover {
+  background: #292522;
+}
+
+@media (max-width: 900px) {
+  .people-management-page .page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .people-management-page .page-stats {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .people-management-page .filter-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .people-management-page .breadcrumb-content {
+    padding: 10px 14px;
+  }
+
+  .people-management-page .breadcrumb-actions {
+    justify-content: flex-start;
+  }
+
+  .people-management-page .breadcrumb-actions .action-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding-inline: 10px;
+  }
+
+  .people-management-page .page-header {
+    gap: 16px;
+    padding: 17px 15px;
+  }
+
+  .people-management-page .page-title-section {
+    min-width: 0;
+  }
+
+  .people-management-page .page-title {
+    font-size: 1.85rem;
+  }
+
+  .people-management-page .page-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .people-management-page .stat-item {
+    min-width: 0;
+    padding: 10px;
+  }
+
+  .people-management-page .filter-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .people-management-page .management-list-card .p-4 {
+    padding: 14px;
+  }
+
+  .people-management-page .radio-group {
+    flex-wrap: wrap;
+  }
+}

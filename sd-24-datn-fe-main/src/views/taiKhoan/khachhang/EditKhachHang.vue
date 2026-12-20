@@ -1,7 +1,7 @@
 <template>
   <div class="customer-edit-container">
     <!-- Breadcrumb -->
-    <Breadcrumb :items="breadcrumbItems" :show-page-info="true" page-title="Chỉnh Sửa Khách Hàng"
+    <Breadcrumb :items="breadcrumbItems" :show-page-info="true" page-title="Chỉnh Sửa Khách Hàng" page-title-accent="Khách Hàng"
       page-description="Cập nhật thông tin khách hàng trong hệ thống" page-icon="solar:settings-bold-duotone"
       :page-stats="pageStats" :actions="breadcrumbActions" />
 
@@ -507,7 +507,7 @@ onMounted(() => {
 /* ===== GENERAL STYLES ===== */
 .customer-edit-container {
   min-height: 100vh;
-  font-family: 'Nunito', 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 /* ===== MAIN CONTENT ===== */

@@ -7,6 +7,8 @@ import App from './App.vue'
 import Toast from 'vue-toastification'
 import "vue-toastification/dist/index.css"
 import './assets/theme.css' // giao diện phẳng dùng chung - nạp sau cùng
+import './assets/design-system.css'
+import './assets/figma-ui.css'
 import axios from 'axios'
 import { Icon } from '@iconify/vue';
 

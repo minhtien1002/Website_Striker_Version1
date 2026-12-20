@@ -18,13 +18,13 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/api\/mokky/, '')
       },
       '/api/viettel-post': {
-        target: 'http://localhost:8080',
+        target: 'http://localhost:8085',
         changeOrigin: true,
         secure: false,
         ws: true
       },
       '/api': {
-        target: 'http://localhost:8080',
+        target: 'http://localhost:8085',
         changeOrigin: true,
         secure: false,
         ws: true

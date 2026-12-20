@@ -3,6 +3,13 @@ import { inject, ref, reactive, watch, onMounted, onUnmounted, computed, nextTic
 import CardList from '../components/CardList.vue'
 import Banner from '../components/Banner.vue'
 import { productAPI, mapBackendToFrontend } from '../services/productAPI.js'
+import { useFavorites } from '@/composables/useFavorites.js'
+import { useNotification } from '@/composables/useNotification.js'
+import { useRouter } from 'vue-router'
+
+const favorites = useFavorites()
+const { success, error: showError, info } = useNotification()
+const router = useRouter()
 
 // Bộ sưu tập theo danh mục áo thể thao.
 // categoryName phải trùng với ten_danh_muc trong bảng danh_muc của database STRIKER.
@@ -44,7 +51,31 @@ const currentPage = ref(0)
 const totalPages = ref(0)
 const itemsPerPage = 10
 const allItems = ref([])
+const flashSaleItems = computed(() => allItems.value
+  .filter((item) => item.hasDiscount
+    && Number(item.price) > 0
+    && Number(item.originalPrice) > Number(item.price)
+    && Number(item.totalStock) > 0))
+const bestSellerItems = computed(() => [...allItems.value]
+  .sort((a, b) => (b.soLuongDaBan || 0) - (a.soLuongDaBan || 0))
+  .slice(0, 12))
+// Endpoint này trả về danh sách sản phẩm đang kinh doanh; lấy số thực từ toàn bộ trang đã tải.
+const activeProductCount = computed(() => allItems.value.length)
+const sportCategoryCards = computed(() => {
+  const categories = new Map()
+  allItems.value.forEach((item) => {
+    const name = String(item.danhMuc || '').trim()
+    if (!name) return
+    if (!categories.has(name)) categories.set(name, { name, count: 0, image: item.imageUrl || item.urlAnhDaiDien })
+    categories.get(name).count += 1
+  })
+  return [...categories.values()]
+})
 const sortedAndFilteredItems = ref([])
+const isProductsLoading = ref(true)
+const productsLoadError = ref('')
+const isCollectionsLoading = ref(true)
+const collectionErrors = reactive({})
 const isAllItemsFading = ref(false)
 const autoplayInterval = ref(null)
 
@@ -54,6 +85,7 @@ const collectionPagination = reactive({})
 
 collections.value.forEach((collection) => {
   collectionItems[collection.title] = []
+  collectionErrors[collection.title] = ''
   collectionPagination[collection.title] = {
     currentPage: 0,
     itemsPerPage: 4,
@@ -105,17 +137,40 @@ const onClickAddPlus = (item) => {
   }
 }
 
-// Handler for toggling favorite
-const onToggleFavorite = (item) => {
-  item.isFavorite = !item.isFavorite
-  console.log(`${item.isFavorite ? 'Đã thêm' : 'Đã xóa'} ${item.title} ${item.isFavorite ? 'vào' : 'khỏi'} danh sách yêu thích`)
+// Đồng bộ trạng thái trái tim trên mọi bản sao sản phẩm trong trang chủ.
+const setFavoriteFlag = (productId, value) => {
+  for (const item of allItems.value) if (Number(item.id) === Number(productId)) item.isFavorite = value
+  for (const items of Object.values(collectionItems)) {
+    for (const item of items) if (Number(item.id) === Number(productId)) item.isFavorite = value
+  }
+}
+
+const onToggleFavorite = async (item) => {
+  try {
+    const isFavorite = await favorites.toggle(item.id)
+    setFavoriteFlag(item.id, isFavorite)
+    success(isFavorite ? 'Đã thêm vào danh sách yêu thích.' : 'Đã bỏ khỏi danh sách yêu thích.')
+  } catch (cause) {
+    const message = cause?.response?.data?.message || cause?.message
+    if (cause?.response?.status === 401) {
+      info('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để lưu sản phẩm yêu thích.')
+      router.push({ path: '/auth', query: { redirect: router.currentRoute.value.fullPath } })
+      return
+    }
+    if (message?.includes('đăng nhập')) {
+      info('Vui lòng đăng nhập để lưu sản phẩm yêu thích.')
+      router.push({ path: '/auth', query: { redirect: router.currentRoute.value.fullPath } })
+      return
+    }
+    showError(message || 'Không thể cập nhật danh sách yêu thích.')
+  }
 }
 
 // Function to sort and filter all items based on status and user's sort preference
 const sortAndFilterAllItems = () => {
   // Ẩn các sản phẩm có trạng thái 'Ngừng kinh doanh' (idTrangThai === 4)
   let filteredList = allItems.value.filter(item => item.idTrangThai !== 4 &&
-    item.tenSanPham.toLowerCase().includes(filters.searchQuery.toLowerCase())
+    (item.tenSanPham || '').toLowerCase().includes(filters.searchQuery.toLowerCase())
   )
 
   // Sắp xếp ưu tiên: 'Đang kinh doanh' (3) lên đầu, 'Hết hàng' (5) xuống cuối
@@ -143,63 +198,48 @@ const sortAndFilterAllItems = () => {
 
 // Function to fetch all items for the main section
 const fetchAllItems = async () => {
+  isProductsLoading.value = true
+  productsLoadError.value = ''
   try {
     const response = await productAPI.getProducts({ page: 0, size: 9999 })
 
-    // Try to enrich with discount information
+    // Enrich product variants from the canonical discount endpoint. Keep the
+    // full variant payload so each sale price remains paired with its base price.
     try {
       const allProductDetails = await productAPI.getAllProductDetailsWithDiscount()
-
       const discountMap = new Map()
-      allProductDetails.forEach(detail => {
-        const productId = detail.idSanPham
-        console.log('Processing discount detail:', {
-          detailId: detail.id,
-          productId: productId,
-          idSanPham: detail.idSanPham,
-          tenSanPham: detail.tenSanPham,
-          hasDiscount: detail.hasDiscount,
-          giaGiamGia: detail.giaGiamGia,
-          tenDotGiamGia: detail.tenDotGiamGia
+      allProductDetails.forEach((detail) => {
+        const basePrice = Number(detail.giaBan)
+        const salePrice = Number(detail.giaGiamGia)
+        const isValidActiveDiscount = detail.hasDiscount === true
+          && Number.isFinite(basePrice)
+          && Number.isFinite(salePrice)
+          && basePrice > 0
+          && salePrice > 0
+          && salePrice < basePrice
+
+        if (!detail.idSanPham || detail.id == null || !isValidActiveDiscount) return
+        if (!discountMap.has(detail.idSanPham)) discountMap.set(detail.idSanPham, [])
+        discountMap.get(detail.idSanPham).push(detail)
+      })
+
+      response.content.forEach((product) => {
+        const variants = Array.isArray(product.chiTietSanPhams) ? product.chiTietSanPhams : []
+        const variantKey = (variant) => variant.id != null
+          ? `id:${variant.id}`
+          : `variant:${variant.idMauSac ?? variant.tenMauSac ?? ''}:${variant.idKichCo ?? variant.tenKichCo ?? ''}`
+        const mergedVariants = new Map(variants.map((variant) => [variantKey(variant), variant]))
+
+        ;(discountMap.get(product.id) || []).forEach((discountedVariant) => {
+          const key = variantKey(discountedVariant)
+          mergedVariants.set(key, {
+            ...(mergedVariants.get(key) || {}),
+            ...discountedVariant
+          })
         })
 
-        if (productId && detail.hasDiscount && detail.giaGiamGia) {
-          if (!discountMap.has(productId)) {
-            discountMap.set(productId, [])
-          }
-          discountMap.get(productId).push({
-            giaGiamGia: detail.giaGiamGia,
-            tenDotGiamGia: detail.tenDotGiamGia,
-            hasDiscount: detail.hasDiscount
-          })
-        }
+        product.chiTietSanPhams = [...mergedVariants.values()]
       })
-
-      console.log('Discount map created:', discountMap)
-
-      response.content.forEach(product => {
-        const discountInfo = discountMap.get(product.id)
-        console.log(`Checking product ${product.id} (${product.tenSanPham}):`, discountInfo)
-
-        if (discountInfo && discountInfo.length > 0) {
-          const variantsWithDiscount = discountInfo.filter(info => info.hasDiscount && info.giaGiamGia)
-          console.log(`Variants with discount for product ${product.id}:`, variantsWithDiscount)
-
-          if (variantsWithDiscount.length > 0) {
-            if (!product.chiTietSanPhams) product.chiTietSanPhams = []
-            variantsWithDiscount.forEach(discount => {
-              product.chiTietSanPhams.push({
-                giaGiamGia: discount.giaGiamGia,
-                tenDotGiamGia: discount.tenDotGiamGia,
-                hasDiscount: discount.hasDiscount
-              })
-            })
-            console.log(`Added discount info to product ${product.id}:`, product.chiTietSanPhams)
-          }
-        }
-      })
-
-      console.log('Homepage products enriched with discount info')
     } catch (discountError) {
       console.warn('Failed to enrich homepage products with discount, using regular products:', discountError)
     }
@@ -217,98 +257,57 @@ const fetchAllItems = async () => {
 
     allItems.value = sortedData.map(item => {
       const mappedProduct = mapBackendToFrontend.product(item)
+      const salePrice = Number(mappedProduct.discountPrice)
+      const originalPrice = Number(mappedProduct.discountOriginalPrice)
+      const isDiscounted = Boolean(mappedProduct.hasDiscount
+        && salePrice > 0
+        && originalPrice > salePrice)
       return {
         ...mappedProduct,
-        originalPrice: null,
-        discount: null,
-        isFavorite: false
+        price: isDiscounted ? salePrice : mappedProduct.price,
+        originalPrice: isDiscounted ? originalPrice : null,
+        hasDiscount: isDiscounted,
+        discount: isDiscounted ? Math.round((1 - salePrice / originalPrice) * 100) : null,
+        isFavorite: favorites.isFavorite(mappedProduct.id)
       }
     })
     sortAndFilterAllItems()
   } catch (err) {
     console.error('Lỗi khi lấy dữ liệu sản phẩm từ API:', err)
+    productsLoadError.value = 'Không thể tải kho sản phẩm. Vui lòng thử lại.'
     allItems.value = []
     sortAndFilterAllItems()
+  } finally {
+    isProductsLoading.value = false
   }
 }
 
-// Fetch items for a specific collection by category
-const fetchCollectionItems = async (collection) => {
-  try {
-    console.log(`Fetching products for ${collection.title} with category: "${collection.categoryName}"`)
-
-    const response = await productAPI.getProductsByCategory(collection.categoryName, 0, 20)
-
-    if (response?.content?.length > 0) {
-      try {
-        const allProductDetails = await productAPI.getAllProductDetailsWithDiscount()
-
-        const discountMap = new Map()
-        allProductDetails.forEach(detail => {
-          const productId = detail.idSanPham
-          if (productId && detail.hasDiscount && detail.giaGiamGia) {
-            if (!discountMap.has(productId)) {
-              discountMap.set(productId, [])
-            }
-            discountMap.get(productId).push({
-              giaGiamGia: detail.giaGiamGia,
-              tenDotGiamGia: detail.tenDotGiamGia,
-              hasDiscount: detail.hasDiscount
-            })
-          }
-        })
-
-        response.content.forEach(product => {
-          const discountInfo = discountMap.get(product.id)
-          if (discountInfo && discountInfo.length > 0) {
-            if (!product.chiTietSanPhams) product.chiTietSanPhams = []
-            discountInfo.forEach(discount => {
-              product.chiTietSanPhams.push({
-                giaGiamGia: discount.giaGiamGia,
-                tenDotGiamGia: discount.tenDotGiamGia,
-                hasDiscount: discount.hasDiscount
-              })
-            })
-          }
-        })
-
-        console.log(`Collection ${collection.title} enriched with discount info`)
-      } catch (discountError) {
-        console.warn(`Failed to enrich collection ${collection.title} with discount info:`, discountError)
-      }
-
-      const mappedProducts = response.content.map(backendProduct =>
-        mapBackendToFrontend.product(backendProduct)
-      )
-
-      collectionItems[collection.title] = mappedProducts
-      console.log(`Loaded ${mappedProducts.length} products for ${collection.title}`)
-    } else {
-      console.warn(`No products found for ${collection.title} with category "${collection.categoryName}"`)
-      collectionItems[collection.title] = []
-    }
-
-    collectionPagination[collection.title].totalPages = Math.ceil(
-      collectionItems[collection.title].length / collectionPagination[collection.title].itemsPerPage
-    )
-  } catch (err) {
-    console.error(`Error fetching products for ${collection.title}:`, err)
-    collectionItems[collection.title] = []
-    collectionPagination[collection.title].totalPages = 0
-  }
-}
-
-const loadCategoriesAndUpdateCollections = async () => {
-  try {
-    console.log('Using predefined category names for homepage sections')
-  } catch (error) {
-    console.error('Error in category setup:', error)
-  }
-}
-
+// Dùng chung tập dữ liệu toàn kho để bộ sưu tập không phụ thuộc endpoint danh mục
+// riêng vốn có thể không đồng bộ quyền truy cập hoặc tên thể loại.
 const fetchAllCollections = async () => {
-  const promises = collections.value.map(collection => fetchCollectionItems(collection))
-  await Promise.all(promises)
+  isCollectionsLoading.value = true
+  try {
+    collections.value.forEach(collection => {
+      const categoryKey = slugify(collection.categoryName)
+      collectionErrors[collection.title] = productsLoadError.value
+        ? 'Chưa thể tải sản phẩm thuộc danh mục này.'
+        : ''
+      collectionItems[collection.title] = allItems.value
+        .filter(item => slugify(item.danhMuc || '') === categoryKey)
+        .map(item => ({ ...item, isFavorite: favorites.isFavorite(item.id) }))
+      collectionPagination[collection.title].currentPage = 0
+      collectionPagination[collection.title].totalPages = Math.ceil(
+        collectionItems[collection.title].length / collectionPagination[collection.title].itemsPerPage
+      )
+    })
+  } finally {
+    isCollectionsLoading.value = false
+  }
+}
+
+const retryProductLoad = async () => {
+  await fetchAllItems()
+  await fetchAllCollections()
 }
 
 // Autoplay logic for main product list
@@ -348,15 +347,8 @@ const startCollectionAutoplay = (collection) => {
 }
 
 onMounted(async () => {
-  await loadCategoriesAndUpdateCollections()
-
+  await favorites.refresh().catch((cause) => console.warn('Không thể tải yêu thích, tiếp tục hiển thị sản phẩm:', cause))
   await fetchAllItems()
-  await fetchAllCollections()
-  startAutoplay()
-
-  collections.value.forEach(collection => {
-    startCollectionAutoplay(collection)
-  })
 })
 
 onUnmounted(() => {
@@ -447,15 +439,7 @@ const prevPage = async () => {
 }
 
 const scrollToProducts = (collectionTitle) => {
-  const targetId = slugify(collectionTitle)
-  const targetElement = document.getElementById(targetId)
-  if (targetElement) {
-    targetElement.scrollIntoView({ behavior: 'smooth' })
-  } else {
-    if (productsSection.value) {
-      productsSection.value.scrollIntoView({ behavior: 'smooth' })
-    }
-  }
+  router.push('/products')
 }
 
 const onPageClick = (page) => {
@@ -494,6 +478,8 @@ const prevCollectionPage = async (collectionTitle) => {
   }
 }
 
+const openCategory = (categoryName) => router.push({ path: '/products', query: { category: categoryName } })
+
 watch(cart, () => {
   allItems.value = allItems.value.map((obj) => ({
     ...obj,
@@ -509,215 +495,96 @@ watch(cart, () => {
 </script>
 
 <template>
+  <main class="fg-home">
   <!-- Banner Section -->
-  <Banner @scroll-to-products="scrollToProducts" :collections="collections" />
+  <Banner @scroll-to-products="scrollToProducts" :collections="collections" :active-product-count="activeProductCount" />
 
-  <!-- Thanh chạy chữ kiểu bảng LED sân vận động -->
   <div class="st-ticker" aria-hidden="true">
     <div class="st-ticker__track">
       <span v-for="n in 2" :key="n" class="st-ticker__group">
-        <span class="st-ticker__item">STRIKER</span>
-        <span class="st-ticker__dot"></span>
-        <span class="st-ticker__item">VẢI THOÁNG KHÍ</span>
-        <span class="st-ticker__dot"></span>
-        <span class="st-ticker__item">CO GIÃN 4 CHIỀU</span>
-        <span class="st-ticker__dot"></span>
-        <span class="st-ticker__item">THẤM HÚT MỒ HÔI</span>
-        <span class="st-ticker__dot"></span>
-        <span class="st-ticker__item">SIZE S ĐẾN 3XL</span>
-        <span class="st-ticker__dot"></span>
         <span class="st-ticker__item">ĐỔI TRẢ 7 NGÀY</span>
+        <span class="st-ticker__dot"></span>
+        <span class="st-ticker__item">HOÀN TIỀN THEO CHÍNH SÁCH</span>
+        <span class="st-ticker__dot"></span>
+        <span class="st-ticker__item">STRIKER SPORTSWEAR</span>
+        <span class="st-ticker__dot"></span>
+        <span class="st-ticker__item">THANH TOÁN COD · VNPAY</span>
+        <span class="st-ticker__dot"></span>
+        <span class="st-ticker__item">GIAO HÀNG TOÀN QUỐC</span>
+        <span class="st-ticker__dot"></span>
+        <span class="st-ticker__item">ĐỔI SIZE THEO CHÍNH SÁCH</span>
         <span class="st-ticker__dot"></span>
       </span>
     </div>
   </div>
 
-  <!-- Collections Section -->
-  <div class="st-dark">
-    <section
-      v-for="collection in collections"
-      :key="collection.title"
-      :id="slugify(collection.title)"
-      class="st-collection"
-    >
-      <!-- Số áo khổng lồ làm mốc bộ sưu tập -->
-      <span class="st-jersey" aria-hidden="true">{{ collection.jersey }}</span>
+  <section class="fg-home-service" aria-label="Quyền lợi mua sắm">
+    <article><span class="fg-home-service__icon">↻</span><div><strong>Đổi trả trong 7 ngày</strong><small>Gửi yêu cầu theo chính sách của cửa hàng</small></div></article>
+    <article><span class="fg-home-service__icon">♧</span><div><strong>Giao hàng toàn quốc</strong><small>Nhận hàng 1–3 ngày, freeship từ 500K</small></div></article>
+    <article><span class="fg-home-service__icon">▤</span><div><strong>Thanh toán VNPay / COD</strong><small>Bảo mật, linh hoạt, kiểm hàng khi nhận</small></div></article>
+    <article><span class="fg-home-service__icon">◇</span><div><strong>Cam kết chính hãng</strong><small>Sản phẩm STRIKER chính hãng</small></div></article>
+  </section>
 
-      <div class="st-container">
-        <!-- Section Header -->
-        <header class="st-collection__head">
-          <div class="st-eyebrow">
-            <span class="st-eyebrow__bar"></span>
-            <span>{{ collection.tagline }}</span>
-          </div>
-          <h2 class="st-display">{{ collection.title }}</h2>
-          <p class="st-lead">
-            Áo được chọn theo đúng nhu cầu vận động: chất vải, độ co giãn và form dáng phù hợp với từng buổi tập.
-          </p>
-        </header>
+  <section class="fg-home-categories">
+    <div class="fg-home-section-head"><div><p class="fg-eyebrow">MUA SẮM THEO MÔN</p><h2>Mua theo <em>môn thể thao</em></h2></div><router-link to="/products">Xem tất cả <span aria-hidden="true">→</span></router-link></div>
+    <div v-if="sportCategoryCards.length" class="fg-home-categories__grid">
+      <button v-for="category in sportCategoryCards" :key="category.name" class="fg-home-category" :style="category.image ? { backgroundImage: `linear-gradient(0deg, rgb(20 18 17 / 82%), rgb(20 18 17 / 3%) 75%), url('${category.image}')` } : undefined" @click="openCategory(category.name)">
+        <span><small>{{ category.name }}</small><strong>{{ category.name }}</strong><em>{{ category.count }} sản phẩm</em></span><i aria-hidden="true">→</i>
+      </button>
+    </div>
+    <div v-else-if="isProductsLoading" class="fg-home-empty">Đang tải danh mục sản phẩm…</div>
+    <div v-else class="fg-home-empty">Chưa có danh mục sản phẩm để hiển thị.</div>
+  </section>
 
-        <!-- Products Container -->
-        <div class="st-panel group">
-          <div :class="['st-fade', { 'is-hidden': collectionPagination[collection.title].isFading }]">
-            <CardList
-              :items="paginatedCollectionItems(collection.title)"
-              @add-to-cart="onClickAddPlus"
-              @toggle-favorite="onToggleFavorite"
-              :is-loading="false"
-            />
-          </div>
-
-          <!-- Navigation Arrows -->
-          <button
-            v-if="collectionPagination[collection.title].currentPage > 0"
-            @click="prevCollectionPage(collection.title)"
-            class="st-nav st-nav--prev"
-            aria-label="Xem nhóm áo trước"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" />
-            </svg>
-          </button>
-
-          <button
-            v-if="collectionItems[collection.title].length > (collectionPagination[collection.title].currentPage + 1) * collectionPagination[collection.title].itemsPerPage"
-            @click="nextCollectionPage(collection.title)"
-            class="st-nav st-nav--next"
-            aria-label="Xem nhóm áo tiếp theo"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
-            </svg>
-          </button>
-
-          <!-- Progress Indicators -->
-          <div class="st-dots">
-            <span
-              v-for="page in collectionPagination[collection.title].totalPages"
-              :key="page"
-              :class="['st-dot', { 'is-active': collectionPagination[collection.title].currentPage === page - 1 }]"
-            ></span>
-          </div>
-        </div>
-      </div>
-    </section>
-  </div>
-  <!-- End Collections Section -->
-
-  <!-- All Products Section -->
-  <section ref="productsSection" class="st-all">
-    <div class="st-container">
-      <!-- Section Header -->
-      <header class="st-all__head">
-        <div class="st-eyebrow st-eyebrow--light">
-          <span class="st-eyebrow__bar"></span>
-          <span>Toàn bộ kho áo</span>
-        </div>
-        <h2 class="st-display st-display--ink">TẤT CẢ SẢN PHẨM</h2>
-        <p class="st-lead st-lead--ink">
-          Toàn bộ áo thể thao STRIKER, đủ môn và đủ size. Lọc theo tên hoặc sắp xếp theo giá để tìm nhanh chiếc áo bạn cần.
-        </p>
-      </header>
-
-      <!-- Search and Filter Controls -->
-      <div class="st-controls">
-        <div class="st-field">
-          <svg class="st-field__icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-          </svg>
-          <input
-            @input="onChangeSearchInput"
-            class="st-input"
-            type="text"
-            placeholder="Tìm áo theo tên..."
-          />
-        </div>
-
-        <div class="st-field st-field--select">
-          <select @change="onChangeSelect" class="st-select" aria-label="Sắp xếp sản phẩm">
-            <option value="tenSanPham">Sắp xếp theo tên</option>
-            <option value="price-asc">Giá: Thấp đến cao</option>
-            <option value="price-desc">Giá: Cao đến thấp</option>
-          </select>
-          <svg class="st-field__caret" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path>
-          </svg>
-        </div>
-
-        <div class="st-count">
-          <span class="st-count__num">{{ sortedAndFilteredItems.length }}</span>
-          <span class="st-count__label">áo đang bán</span>
-        </div>
-      </div>
-
-      <!-- Products Grid Container -->
-      <div class="st-panel st-panel--light group">
-        <div :class="['st-fade', { 'is-hidden': isAllItemsFading }]">
-          <CardList
-            :items="paginatedItems"
-            @add-to-cart="onClickAddPlus"
-            @toggle-favorite="onToggleFavorite"
-            :is-loading="false"
-          />
-        </div>
-
-        <button
-          v-if="currentPage > 0"
-          @click="prevPage"
-          class="st-nav st-nav--prev"
-          aria-label="Trang sản phẩm trước"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" />
-          </svg>
-        </button>
-
-        <button
-          v-if="currentPage < totalPages - 1"
-          @click="nextPage"
-          class="st-nav st-nav--next"
-          aria-label="Trang sản phẩm sau"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
-          </svg>
-        </button>
-      </div>
-
-      <!-- Pagination -->
-      <nav class="st-pager" aria-label="Phân trang sản phẩm">
-        <p class="st-pager__info">
-          Trang <strong>{{ currentPage + 1 }}</strong> trên <strong>{{ totalPages }}</strong>
-        </p>
-        <div class="st-pager__list">
-          <button
-            v-for="page in totalPages"
-            :key="page"
-            @click="onPageClick(page)"
-            :class="['st-page', { 'is-active': currentPage === page - 1 }]"
-          >
-            {{ page }}
-          </button>
-        </div>
-      </nav>
+  <section class="fg-home-flash">
+    <div class="fg-home-section-head fg-home-flash__head">
+      <div><p class="fg-eyebrow">ƯU ĐÃI ĐANG ÁP DỤNG</p><h2>Flash <em>Sale</em></h2></div>
+      <router-link to="/discounts">Xem tất cả ưu đãi <span aria-hidden="true">→</span></router-link>
+    </div>
+    <div v-if="flashSaleItems.length" class="fg-home-flash__products">
+      <CardList :items="flashSaleItems" label="Sản phẩm Flash Sale" @toggle-favorite="onToggleFavorite" />
+    </div>
+    <div v-else class="fg-home-empty fg-home-empty--flash">
+      <span>Hiện chưa có sản phẩm trong đợt giảm giá đang áp dụng.</span>
+      <router-link to="/discounts">Xem mã ưu đãi <span aria-hidden="true">→</span></router-link>
     </div>
   </section>
+
+  <section class="fg-home-bestsellers">
+    <div class="fg-home-section-head">
+      <div><p class="fg-eyebrow">ĐƯỢC YÊU THÍCH NHẤT</p><h2>Sản phẩm <em>bán chạy</em></h2></div>
+      <router-link to="/products">Tất cả sản phẩm <span aria-hidden="true">→</span></router-link>
+    </div>
+    <div v-if="bestSellerItems.length" class="fg-home-bestsellers__products">
+      <CardList :items="bestSellerItems" label="Sản phẩm bán chạy" @toggle-favorite="onToggleFavorite" />
+    </div>
+    <div v-else-if="isProductsLoading" class="fg-home-empty">Đang tải sản phẩm…</div>
+    <div v-else class="fg-home-empty">Chưa có dữ liệu sản phẩm để hiển thị.</div>
+  </section>
+
+  <section class="fg-home-promo" aria-label="Khám phá sản phẩm STRIKER">
+    <div class="fg-home-promo__content">
+      <p class="fg-eyebrow">STRIKER SPORTSWEAR</p>
+      <h2>Tìm chiếc áo hợp <em>nhịp vận động của bạn</em></h2>
+      <p>Khám phá các sản phẩm đang kinh doanh, chọn theo bộ môn và xem thông tin từng mẫu tại cửa hàng.</p>
+      <router-link to="/products">Khám phá sản phẩm <span aria-hidden="true">→</span></router-link>
+    </div>
+  </section>
+  </main>
 </template>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;700&family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap');
-
 /* ===== Bảng màu STRIKER ===== */
 .st-ticker,
 .st-dark,
 .st-all {
-  --ink: #10141a;
-  --ink-soft: #1b212b;
-  --strike: #ff3b18;
-  --cobalt: #1b3bff;
+  --ink: #1c1917;
+  --ink-soft: #292524;
+  --strike: #a8372a;
+  --cobalt: #a8372a;
   --chalk: #ffffff;
-  --mist: #eef1f5;
-  --steel: #8c98a8;
+  --mist: #f5f5f4;
+  --steel: #78716c;
 }
 
 .st-container {
@@ -732,28 +599,27 @@ watch(cart, () => {
   background: var(--strike);
   color: var(--chalk);
   overflow: hidden;
-  border-top: 3px solid var(--ink);
-  border-bottom: 3px solid var(--ink);
 }
-
 .st-ticker__track {
   display: flex;
   width: max-content;
-  animation: st-scroll 26s linear infinite;
+  animation: st-ticker-marquee 30s linear infinite;
+  will-change: transform;
 }
 
 .st-ticker__group {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 1.5rem;
   padding: 0.6rem 0.75rem;
 }
 
 .st-ticker__item {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
-  font-weight: 700;
-  font-size: 0.95rem;
-  letter-spacing: 0.18em;
+  font-family: var(--fg-sans, 'Be Vietnam Pro', sans-serif);
+  font-weight: 800;
+  font-size: 0.9rem;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -761,12 +627,15 @@ watch(cart, () => {
 .st-ticker__dot {
   width: 6px;
   height: 6px;
-  background: var(--ink);
+  background: currentColor;
+  opacity: 0.75;
   transform: rotate(45deg);
   flex-shrink: 0;
 }
 
-@keyframes st-scroll {
+:deep(.fg-home-service) { margin-top: 0; }
+
+@keyframes st-ticker-marquee {
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }
 }
@@ -797,7 +666,7 @@ watch(cart, () => {
   position: absolute;
   top: 1.5rem;
   right: 2rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: clamp(7rem, 20vw, 17rem);
   line-height: 0.8;
@@ -820,7 +689,7 @@ watch(cart, () => {
   align-items: center;
   gap: 0.75rem;
   margin-bottom: 1rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.9rem;
   letter-spacing: 0.22em;
@@ -843,10 +712,10 @@ watch(cart, () => {
 }
 
 .st-display {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
-  font-weight: 800;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 600;
   font-size: clamp(2.75rem, 7vw, 5rem);
-  line-height: 0.92;
+  line-height: 1.05;
   letter-spacing: -0.015em;
   text-transform: uppercase;
   color: var(--chalk);
@@ -858,7 +727,7 @@ watch(cart, () => {
 }
 
 .st-lead {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 1.05rem;
   line-height: 1.65;
   color: var(--steel);
@@ -882,6 +751,74 @@ watch(cart, () => {
   background: var(--mist);
   border: 1px solid #dde3ea;
 }
+
+.st-collection-status,
+.st-product-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  text-align: center;
+}
+
+.st-collection-status {
+  min-height: 8rem;
+  color: #b6c0cc;
+}
+
+.st-collection-link {
+  color: #ff7358;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.st-product-status {
+  min-height: 18rem;
+  padding: 2rem 1rem;
+  color: #4a5563;
+}
+
+.st-product-status__title,
+.st-product-status__hint {
+  margin: 0;
+}
+
+.st-product-status__title {
+  color: var(--ink);
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.st-product-status__hint {
+  max-width: 34rem;
+}
+
+@keyframes st-spin {
+  to { transform: rotate(360deg); }
+}
+
+.st-spinner {
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 3px solid rgba(16, 20, 26, 0.15);
+  border-top-color: var(--strike);
+  border-radius: 50%;
+  animation: st-spin 0.8s linear infinite;
+}
+
+.st-product-retry {
+  padding: 0.65rem 1rem;
+  background: var(--ink);
+  color: var(--chalk);
+  border: 0;
+  border-radius: 3px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.st-product-retry:hover { background: var(--strike); }
 
 .st-fade {
   transition: opacity 0.25s ease, transform 0.25s ease;
@@ -993,7 +930,7 @@ watch(cart, () => {
 .st-input,
 .st-select {
   width: 100%;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.98rem;
   color: var(--chalk);
   background: var(--ink-soft);
@@ -1043,7 +980,7 @@ watch(cart, () => {
 }
 
 .st-count__num {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 1.9rem;
   line-height: 1;
@@ -1051,7 +988,7 @@ watch(cart, () => {
 }
 
 .st-count__label {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.8rem;
   letter-spacing: 0.14em;
@@ -1071,7 +1008,7 @@ watch(cart, () => {
 }
 
 .st-pager__info {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 600;
   font-size: 0.95rem;
   letter-spacing: 0.14em;
@@ -1094,7 +1031,7 @@ watch(cart, () => {
 .st-page {
   min-width: 2.75rem;
   height: 2.75rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 1.05rem;
   color: var(--ink);
@@ -1137,10 +1074,40 @@ watch(cart, () => {
 
 /* ===== Tôn trọng thiết lập giảm chuyển động ===== */
 @media (prefers-reduced-motion: reduce) {
-  .st-ticker__track { animation: none; }
+  .st-spinner { animation: none; }
   .st-fade,
   .st-nav,
   .st-dot,
   .st-page { transition: none; }
+}
+
+.fg-home-promo {
+  display: flex;
+  align-items: center;
+  width: min(1280px, calc(100% - 40px));
+  min-height: 250px;
+  margin: 0 auto 64px;
+  padding: clamp(26px, 5vw, 58px);
+  overflow: hidden;
+  color: #fff;
+  background-color: #30251f;
+  background-image: linear-gradient(90deg, rgb(37 26 20 / 92%) 0%, rgb(37 26 20 / 78%) 44%, rgb(37 26 20 / 10%) 100%), url('/hero-running-group-real.jpg');
+  background-position: center, center 20%;
+  background-size: cover;
+}
+
+.fg-home-promo__content { width: min(100%, 620px); }
+.fg-home-promo .fg-eyebrow { margin: 0 0 10px; color: #f0b2a7; }
+.fg-home-promo h2 { margin: 0; color: #fff; font: 500 clamp(28px, 4vw, 46px)/1.12 var(--fg-serif); }
+.fg-home-promo h2 em { color: #f0b2a7; font-weight: 500; }
+.fg-home-promo__content > p:not(.fg-eyebrow) { max-width: 480px; margin: 14px 0 22px; color: rgb(255 255 255 / 82%); font-size: 14px; line-height: 1.7; }
+.fg-home-promo a { display: inline-flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 18px; color: var(--fg-ink); background: #fff; font-size: 13px; font-weight: 600; text-decoration: none; transition: background .18s ease, color .18s ease; }
+.fg-home-promo a:hover { color: #fff; background: var(--fg-red); }
+.fg-home-flash .fg-home-empty--flash { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 14px 22px; border-color: rgb(255 255 255 / 16%); color: rgb(255 255 255 / 72%); background: rgb(255 255 255 / 5%); }
+.fg-home-flash .fg-home-empty--flash a { color: #f0b2a7; font-size: 12px; text-decoration: none; white-space: nowrap; }
+.fg-home-flash .fg-home-empty--flash a:hover { color: #fff; text-decoration: underline; }
+
+@media (max-width: 600px) {
+  .fg-home-promo { width: calc(100% - 28px); min-height: 270px; margin-bottom: 36px; padding: 24px 18px; background-image: linear-gradient(90deg, rgb(37 26 20 / 90%) 0%, rgb(37 26 20 / 70%) 100%), url('/hero-running-group-real.jpg'); }
 }
 </style>

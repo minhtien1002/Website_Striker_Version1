@@ -4,18 +4,18 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Blue-based primary color scheme
+        // STRIKER editorial palette inspired by the approved storefront direction.
         primary: {
-          50: '#eff6ff',
-          100: '#dbeafe',
-          200: '#bfdbfe',
-          300: '#93c5fd',
-          400: '#60a5fa',
-          500: '#3b82f6',  // Main blue
-          600: '#2563eb',
-          700: '#1d4ed8',
-          800: '#1e40af',
-          900: '#1e3a8a',
+          50: '#f8efec',
+          100: '#f0dfda',
+          200: '#dfbeb5',
+          300: '#cd9b8f',
+          400: '#b96e5f',
+          500: '#a8372a',
+          600: '#912f24',
+          700: '#76271f',
+          800: '#5e211b',
+          900: '#451a16',
         },
         secondary: {
           50: '#f8fafc',
@@ -40,8 +40,8 @@ export default {
           700: '#b91c1c',
           800: '#991b1b',
           900: '#7f1d1d',
-          DEFAULT: '#ef4444',  // Default accent color
-          dark: '#dc2626',     // accent-dark class
+          DEFAULT: '#a8372a',
+          dark: '#872b22',
         },
         success: {
           50: '#f0fdf4',
@@ -94,10 +94,8 @@ export default {
         }
       },
       fontFamily: {
-        // Use Be Vietnam Pro as primary font to match admin
-        sans: ['"Be Vietnam Pro"', 'Inter', 'system-ui', 'sans-serif'],
-        // Keep Josefin Sans for headings
-        'josefin-sans': ['Josefin Sans', 'sans-serif'],
+        sans: ['"Be Vietnam Pro"', 'system-ui', 'sans-serif'],
+        display: ['"Playfair Display"', 'Georgia', 'serif'],
         'be-vnpro': ['"Be Vietnam Pro"', 'sans-serif'],
       },
       boxShadow: {

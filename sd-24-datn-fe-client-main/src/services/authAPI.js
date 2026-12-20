@@ -1,7 +1,8 @@
 import axios from 'axios';
+import { API_BASE_URL } from '../config/api.js'
 
-const BASE_URL = 'http://localhost:8080/api/auth';
-const CLIENT_BASE_URL = 'http://localhost:8080/api/auth-client';
+const BASE_URL = `${API_BASE_URL}/auth`;
+const CLIENT_BASE_URL = `${API_BASE_URL}/auth-client`;
 
 // Create axios instance with default config for admin/employee auth
 const authAPI = axios.create({
@@ -51,7 +52,10 @@ export const AuthAPI = {
   // Customer logout endpoint
   logout: async (userId = null) => {
     const url = userId ? `/logout?userId=${userId}` : '/logout';
-    const response = await authClientAPI.post(url);
+    const token = localStorage.getItem('token');
+    const response = await authClientAPI.post(url, null, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    });
     return response.data;
   },
 

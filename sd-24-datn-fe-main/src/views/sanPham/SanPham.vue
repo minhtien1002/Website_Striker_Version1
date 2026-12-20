@@ -2,7 +2,8 @@
   <div class="ui-page">
     <div class="ui-header">
       <div>
-        <h1 class="ui-title">Quản lý sản phẩm</h1>
+        <span class="product-eyebrow">SẢN PHẨM</span>
+        <h1 class="ui-title">Quản lý <em>sản phẩm</em></h1>
         <p class="ui-sub">{{ totalElements }} sản phẩm</p>
       </div>
       <button class="ui-btn primary" @click="router.push('/san-pham/them')">
@@ -10,31 +11,24 @@
       </button>
     </div>
 
+    <section class="product-overview" aria-label="Tổng quan kết quả sản phẩm">
+      <article class="product-overview-card"><span>Sản phẩm khớp bộ lọc</span><strong>{{ totalElements.toLocaleString('vi-VN') }}</strong><small>Toàn bộ kết quả hiện tại</small></article>
+      <article class="product-overview-card"><span>Biến thể đang bán</span><strong>{{ currentPageSummary.activeVariants.toLocaleString('vi-VN') }}</strong><small>Trong {{ products.length }} sản phẩm ở trang này</small></article>
+      <article class="product-overview-card"><span>Tồn kho</span><strong>{{ currentPageSummary.stock.toLocaleString('vi-VN') }}</strong><small>Tổng số lượng trên trang hiện tại</small></article>
+      <article class="product-overview-card"><span>Đã bán</span><strong>{{ currentPageSummary.sold.toLocaleString('vi-VN') }}</strong><small>Tổng số lượng trên trang hiện tại</small></article>
+    </section>
+
     <div class="ui-panel">
-      <div class="ui-filters">
+      <div class="ui-filters ui-filters-quick">
         <div class="ui-field">
           <label>Tìm kiếm</label>
           <input v-model="filters.keyword" class="ui-input" placeholder="Mã hoặc tên sản phẩm" />
         </div>
         <div class="ui-field">
-          <label>Thương hiệu</label>
-          <select v-model="filters.idThuongHieu" class="ui-select">
-            <option value="">Tất cả</option>
-            <option v-for="b in brands" :key="b.id" :value="b.id">{{ b.tenThuongHieu }}</option>
-          </select>
-        </div>
-        <div class="ui-field">
           <label>Thể loại</label>
           <select v-model="filters.idDanhMuc" class="ui-select">
-            <option value="">Tất cả</option>
+            <option value="">Tất cả thể loại</option>
             <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.tenDanhMuc }}</option>
-          </select>
-        </div>
-        <div class="ui-field">
-          <label>Chất liệu</label>
-          <select v-model="filters.idChatLieu" class="ui-select">
-            <option value="">Tất cả</option>
-            <option v-for="m in materials" :key="m.id" :value="m.id">{{ m.tenChatLieu }}</option>
           </select>
         </div>
         <div class="ui-field">
@@ -43,6 +37,26 @@
             <option value="">Tất cả</option>
             <option value="active">Hoạt động</option>
             <option value="inactive">Ngừng hoạt động</option>
+          </select>
+        </div>
+        <div class="ui-filter-actions">
+          <button class="ui-btn" type="button" :aria-expanded="showAdvancedFilters" @click="showAdvancedFilters = !showAdvancedFilters">{{ showAdvancedFilters ? 'Ẩn bộ lọc thêm' : 'Bộ lọc thêm' }}</button>
+          <button class="ui-btn" type="button" @click="resetFilters">Đặt lại</button>
+        </div>
+      </div>
+      <div v-if="showAdvancedFilters" class="ui-filters ui-filters-advanced">
+        <div class="ui-field">
+          <label>Thương hiệu</label>
+          <select v-model="filters.idThuongHieu" class="ui-select">
+            <option value="">Tất cả</option>
+            <option v-for="b in brands" :key="b.id" :value="b.id">{{ b.tenThuongHieu }}</option>
+          </select>
+        </div>
+        <div class="ui-field">
+          <label>Chất liệu</label>
+          <select v-model="filters.idChatLieu" class="ui-select">
+            <option value="">Tất cả</option>
+            <option v-for="m in materials" :key="m.id" :value="m.id">{{ m.tenChatLieu }}</option>
           </select>
         </div>
         <div class="ui-field">
@@ -55,15 +69,12 @@
         </div>
         <div class="ui-field">
           <label>Giá từ (đ)</label>
-          <input v-model="filters.minGia" type="number" min="0" step="10000" class="ui-input" :class="{ invalid: giaError }" placeholder="0" @input="khoangGia = 'custom'" />
+          <CurrencyInput v-model="filters.minGia" class="ui-input" :class="{ invalid: giaError }" placeholder="Ví dụ: 100.000" aria-label="Giá từ, đơn vị đồng" @update:model-value="khoangGia = 'custom'" />
         </div>
         <div class="ui-field">
           <label>Giá đến (đ)</label>
-          <input v-model="filters.maxGia" type="number" min="0" step="10000" class="ui-input" :class="{ invalid: giaError }" placeholder="Không giới hạn" @input="khoangGia = 'custom'" />
+          <CurrencyInput v-model="filters.maxGia" class="ui-input" :class="{ invalid: giaError }" placeholder="Không giới hạn" aria-label="Giá đến, đơn vị đồng" @update:model-value="khoangGia = 'custom'" />
           <span v-if="giaError" class="ui-error">{{ giaError }}</span>
-        </div>
-        <div class="ui-field">
-          <button class="ui-btn" @click="resetFilters">Đặt lại bộ lọc</button>
         </div>
       </div>
     </div>
@@ -138,6 +149,7 @@ import { useRouter } from 'vue-router'
 import { useToast } from 'vue-toastification'
 import { useConfirm } from '@/composables/useConfirm.js'
 import { productService, brandApi, categoryApi, materialApi, errorMessage, imageUrl, formatMoney } from '@/services/api/productAPI.js'
+import CurrencyInput from '@/components/CurrencyInput.vue'
 
 const router = useRouter()
 const toast = useToast()
@@ -149,6 +161,7 @@ const page = ref(0)
 const size = ref(10)
 const totalPages = ref(0)
 const totalElements = ref(0)
+const showAdvancedFilters = ref(false)
 const filters = reactive({ keyword: '', idThuongHieu: '', idDanhMuc: '', idChatLieu: '', trangThai: '', minGia: '', maxGia: '' })
 const KHOANG_GIA = [
   { value: '0-300000', label: 'Dưới 300.000đ' },
@@ -173,6 +186,11 @@ const giaError = computed(() => {
 const brands = ref([])
 const categories = ref([])
 const materials = ref([])
+const currentPageSummary = computed(() => products.value.reduce((summary, product) => ({
+  activeVariants: summary.activeVariants + (Number(product.activeVariants) || 0),
+  stock: summary.stock + (Number(product.tongSoLuongTonKho) || 0),
+  sold: summary.sold + (Number(product.tongSoLuongDaBan) || 0)
+}), { activeVariants: 0, stock: 0, sold: 0 }))
 
 const giaText = (p) => {
   if (p.giaBanThapNhat == null) return '—'
@@ -203,7 +221,9 @@ watch(size, () => { if (page.value === 0) load(); else page.value = 0 })
 
 const resetFilters = () => { khoangGia.value = ''; Object.assign(filters, { keyword: '', idThuongHieu: '', idDanhMuc: '', idChatLieu: '', trangThai: '', minGia: '', maxGia: '' }) }
 const openDetail = (p) => router.push(`/san-pham/chi-tiet/${p.id}`)
-const onImgError = (e) => { e.target.style.visibility = 'hidden' }
+const onImgError = (e) => {
+  if (e.target.getAttribute('src') !== '/placeholder-product.svg') e.target.src = '/placeholder-product.svg'
+}
 
 const toggle = async (p, event) => {
   const tat = p.trangThai
@@ -235,3 +255,35 @@ onMounted(async () => {
   } catch { /* bộ lọc thuộc tính không bắt buộc */ }
 })
 </script>
+
+<style scoped>
+.ui-header { margin-bottom: 18px; align-items: end; }
+.product-eyebrow { display:block; color:var(--accent); font-size:.66rem; font-weight:800; letter-spacing:.2em; margin-bottom:4px; }
+.ui-title { font:500 2rem/1.08 'Playfair Display', Georgia, serif; letter-spacing:-.035em; }
+.ui-panel { padding:16px; }
+.product-overview { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:14px; }
+.product-overview-card { display:flex; min-height:104px; flex-direction:column; justify-content:center; gap:4px; padding:14px 16px; border:1px solid var(--line); border-radius:7px; background:#fff; box-shadow:0 2px 10px rgba(28,25,23,.035); }
+.product-overview-card span { color:#756b62; font-size:.875rem; }
+.product-overview-card strong { color:var(--ink); font:500 1.45rem/1.2 'Playfair Display', Georgia, serif; }
+.product-overview-card small { color:#82776e; font-size:.75rem; }
+.product-overview-card:first-child { border-left:3px solid var(--accent); }
+.ui-filters-quick { grid-template-columns: minmax(240px, 2fr) minmax(180px, 1fr) minmax(160px, 1fr) auto; }
+.ui-filters-advanced { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; }
+.ui-filter-actions { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; }
+.ui-page > .ui-panel:last-child { padding:16px; }
+.ui-table-wrap { border-radius:6px; }
+.ui-table { font-size:.875rem; }
+.ui-table th { background:#faf9f7; color:#756b62; font-size:.75rem; letter-spacing:.045em; text-transform:uppercase; }
+.ui-table td { padding:11px 10px; }
+.ui-table tr:hover td { background:#fbf9f6; }
+.ui-thumb { width:44px; height:44px; border-radius:5px; }
+.ui-link { text-decoration:none; }
+.ui-link:hover { color:var(--accent); }
+.ui-badge.on { background:#edf4ed; border-color:#d8e7d8; color:#456449; }
+.ui-filters .ui-field label { color:#756b62; font-size:.875rem; }
+.ui-filter-actions .ui-btn { min-height:38px; }
+@media (max-width: 1100px) { .ui-filters-quick { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width: 900px) { .product-overview { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width: 900px) { .ui-filters-quick { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 600px) { .ui-filters-quick { grid-template-columns: 1fr; } .product-overview { grid-template-columns:1fr 1fr; gap:8px; } .product-overview-card { min-height:90px; padding:10px; } .ui-title { font-size:1.65rem; } }
+</style>

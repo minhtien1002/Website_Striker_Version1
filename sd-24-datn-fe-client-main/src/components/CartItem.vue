@@ -4,6 +4,11 @@ const emit = defineEmits(['onClickRemove', 'onIncreaseQuantity', 'onDecreaseQuan
 
 // Inject hàm formatCurrency từ App.vue
 const { formatCurrency } = inject('cartActions');
+const onImageError = (event) => {
+  if (event.target.dataset.fallbackApplied) return
+  event.target.dataset.fallbackApplied = 'true'
+  event.target.src = '/placeholder-product.svg'
+}
 
 // Định nghĩa các props mà component này nhận được
 defineProps({
@@ -29,7 +34,7 @@ defineProps({
   <!-- Thẻ bọc ngoài với các style Tailwind để tạo khung cho sản phẩm trong giỏ hàng -->
   <div class="flex items-center p-6 rounded-2xl gap-6 font-sans bg-white shadow-md border border-gray-100 hover:shadow-xl transition-all duration-300">
     <!-- Hình ảnh sản phẩm -->
-    <img class="w-20 h-20 object-cover rounded-xl" :src="imageUrl" :alt="title" />
+    <img class="w-20 h-20 object-cover rounded-xl" :src="imageUrl || '/placeholder-product.svg'" :alt="title" @error="onImageError" />
 
     <!-- Phần thông tin sản phẩm -->
     <div class="flex flex-col flex-1">

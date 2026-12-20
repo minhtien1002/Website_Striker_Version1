@@ -217,9 +217,11 @@ watch(route, () => {
 
 .main-content-wrapper {
   flex-grow: 1;
-  padding-left: v-bind("isSidebarActive ? '280px' : '0'");
-  width: 100vw;
-  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  padding-left: v-bind("isSidebarActive ? '260px' : '0'");
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  transition: padding-left 0.25s ease, width 0.25s ease;
   min-height: 100vh;
   position: relative;
   z-index: 1;
@@ -227,14 +229,19 @@ watch(route, () => {
 
 .content-area {
   flex-grow: 1;
-  padding: 20px;
-  background-color: #ffffff;
+  padding: clamp(16px, 2vw, 28px);
+  background-color: #f5f3f0;
+  text-align: left;
   position: relative;
   z-index: 1;
 }
 
-.dark .content-area {
-  background-color: #1f2937;
+:global(.dark) .content-area {
+  background-color: #0f172a;
+}
+
+@media (max-width: 768px) {
+  .content-area { padding: 16px; }
 }
 
 /* Modal Styles */
@@ -276,7 +283,7 @@ watch(route, () => {
 
 .modal-header {
   padding: 24px 24px 16px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid #e7e5e4;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -309,7 +316,7 @@ watch(route, () => {
 }
 
 .close-modal:hover {
-  background-color: #f3f4f6;
+  background-color: #f5f5f4;
   color: #374151;
 }
 
@@ -362,12 +369,12 @@ watch(route, () => {
 }
 
 .btn.secondary {
-  background-color: #f3f4f6;
+  background-color: #f5f5f4;
   color: #374151;
 }
 
 .btn.secondary:hover {
-  background-color: #e5e7eb;
+  background-color: #e7e5e4;
 }
 
 .btn.danger {
@@ -382,7 +389,7 @@ watch(route, () => {
 /* Dark theme support */
 .dark .logout-confirm-modal {
   background: #1f2937;
-  color: #f9fafb;
+  color: #fafaf9;
 }
 
 .dark .modal-header {
@@ -390,7 +397,7 @@ watch(route, () => {
 }
 
 .dark .modal-title {
-  color: #f9fafb;
+  color: #fafaf9;
 }
 
 .dark .confirm-message {

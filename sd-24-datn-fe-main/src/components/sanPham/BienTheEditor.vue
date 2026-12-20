@@ -24,14 +24,15 @@
     <div v-if="rows.length" class="ui-filters" style="margin-bottom:10px">
       <div class="ui-field">
         <label>Giá bán chung (đ)</label>
-        <input v-model="bulk.giaBan" type="number" min="1000" step="1000" class="ui-input" placeholder="VD 250000" />
+        <CurrencyInput v-model="bulk.giaBan" class="ui-input" placeholder="Ví dụ: 250.000" aria-label="Giá bán chung, đơn vị đồng" />
+        <span class="ui-hint">Nhập số tiền bằng đồng; tự thêm dấu chấm mỗi 3 chữ số.</span>
       </div>
       <div class="ui-field">
         <label>Số lượng chung</label>
         <input v-model="bulk.soLuong" type="number" min="0" step="1" class="ui-input" placeholder="VD 20" />
       </div>
       <div class="ui-field">
-        <button type="button" class="ui-btn" @click="applyBulk">Áp dụng cho tất cả</button>
+        <button type="button" class="ui-btn" :disabled="bulk.giaBan === '' && bulk.soLuong === ''" @click="applyBulk">Áp dụng cho tất cả</button>
       </div>
     </div>
 
@@ -50,7 +51,7 @@
             <td>{{ r.tenMauSac }}</td>
             <td>{{ r.tenKichCo }}</td>
             <td>
-              <input v-model="r.giaBan" type="number" min="1000" step="1000" class="ui-input" :class="{ invalid: r.errGia }" @input="validateRow(r)" />
+              <CurrencyInput :model-value="r.giaBan" class="ui-input" :class="{ invalid: r.errGia }" :aria-label="`Giá bán ${r.tenMauSac} / ${r.tenKichCo}, đơn vị đồng`" placeholder="Ví dụ: 250.000" @update:model-value="validateRow(r, $event)" />
               <span v-if="r.errGia" class="ui-error">{{ r.errGia }}</span>
             </td>
             <td>
@@ -68,6 +69,8 @@
 
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
+import CurrencyInput from '@/components/CurrencyInput.vue'
+import { normalizeMoneyInput } from '@/utils/moneyInput.js'
 
 /**
  * Sinh danh sách biến thể = màu sắc × kích cỡ đã chọn. Chỉ có giá bán (dự án không dùng giá nhập).
@@ -102,7 +105,7 @@ watch([selectedColors, selectedSizes], () => {
       const s = props.sizes.find((x) => x.id === sId)
       next.push(old[key] || {
         key, idMauSac: cId, idKichCo: sId, tenMauSac: c?.tenMauSac, tenKichCo: s?.tenKichCo,
-        giaBan: bulk.giaBan || '', soLuongTonKho: bulk.soLuong || '', errGia: '', errSl: ''
+        giaBan: normalizeMoneyInput(bulk.giaBan), soLuongTonKho: bulk.soLuong || '', errGia: '', errSl: ''
       })
     }
   }
@@ -110,33 +113,41 @@ watch([selectedColors, selectedSizes], () => {
   emitValue()
 }, { deep: true })
 
-const validateRow = (r) => {
-  const gia = Number(r.giaBan)
+const validateRow = (r, nextPrice, shouldEmit = true) => {
+  if (nextPrice !== undefined) r.giaBan = normalizeMoneyInput(nextPrice)
+  const priceDigits = normalizeMoneyInput(r.giaBan)
+  const gia = priceDigits === '' ? Number.NaN : Number(priceDigits)
   const sl = Number(r.soLuongTonKho)
-  r.errGia = r.giaBan === '' ? 'Nhập giá bán' : !Number.isFinite(gia) || gia < 1000 ? 'Tối thiểu 1.000đ' : gia > 100000000 ? 'Tối đa 100.000.000đ' : ''
+  r.errGia = priceDigits === '' ? 'Nhập giá bán' : !Number.isFinite(gia) || gia < 1000 ? 'Tối thiểu 1.000đ' : gia > 100000000 ? 'Tối đa 100.000.000đ' : ''
   r.errSl = r.soLuongTonKho === '' ? 'Nhập số lượng' : !Number.isInteger(sl) || sl < 0 ? 'Số nguyên ≥ 0' : sl > 100000 ? 'Tối đa 100.000' : ''
-  emitValue()
+  if (shouldEmit) emitValue()
 }
 
 const applyBulk = () => {
+  const priceDigits = normalizeMoneyInput(bulk.giaBan)
+  const quantity = String(bulk.soLuong ?? '').trim()
+  if (priceDigits === '' && quantity === '') return
+
   rows.value.forEach((r) => {
-    if (bulk.giaBan !== '') r.giaBan = bulk.giaBan
-    if (bulk.soLuong !== '') r.soLuongTonKho = bulk.soLuong
-    validateRow(r)
+    if (priceDigits !== '') r.giaBan = priceDigits
+    if (quantity !== '') r.soLuongTonKho = quantity
+    validateRow(r, undefined, false)
   })
+  emitValue()
 }
 
 const emitValue = () => {
   emit('update:modelValue', rows.value.map((r) => ({
     idMauSac: r.idMauSac, idKichCo: r.idKichCo, tenMauSac: r.tenMauSac, tenKichCo: r.tenKichCo,
-    giaBan: r.giaBan === '' ? null : Number(r.giaBan),
+    giaBan: normalizeMoneyInput(r.giaBan) === '' ? null : Number(normalizeMoneyInput(r.giaBan)),
     soLuongTonKho: r.soLuongTonKho === '' ? null : Number(r.soLuongTonKho)
   })))
 }
 
 /** Gọi trước khi lưu: trả true nếu mọi dòng hợp lệ. */
 const validate = () => {
-  rows.value.forEach(validateRow)
+  rows.value.forEach((r) => validateRow(r, undefined, false))
+  emitValue()
   return rows.value.length > 0 && rows.value.every((r) => !r.errGia && !r.errSl)
 }
 

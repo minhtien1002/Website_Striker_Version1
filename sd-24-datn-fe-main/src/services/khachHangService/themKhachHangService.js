@@ -37,6 +37,7 @@ export function useThemKhachHangService() {
     soDienThoai: '',
     cccd: '',
     email: '',
+    matKhau: '',
     diaChiSoNhaTenDuong: '',
     diaChiPhuongXa: '',
     diaChiQuanHuyen: '',
@@ -211,7 +212,7 @@ export function useThemKhachHangService() {
 
     loading.value = true
     try {
-      console.log('Frontend customer data:', customer.value)
+      // Không ghi dữ liệu cá nhân hoặc mật khẩu ra console.
       console.log('Selected address:', {
         province: selectedProvince.value,
         district: selectedDistrict.value,
@@ -229,7 +230,7 @@ export function useThemKhachHangService() {
         // TaiKhoan fields
         email: customer.value.email || '',
         soDienThoai: customer.value.soDienThoai,
-        matKhau: 'default123', // Default password for new customers
+        matKhau: customer.value.matKhau,
 
         // DiaChiKhachHang fields
         thanhPho: selectedProvince.value?.name || customer.value.diaChiTinhThanh,
@@ -238,7 +239,7 @@ export function useThemKhachHangService() {
         diaChiCuThe: customer.value.diaChiSoNhaTenDuong
       }
 
-      console.log('Backend data to send:', backendData)
+      // Không ghi mật khẩu ra console.
 
       // Call API directly
       const response = await khachHangAPI.createKhachHang(backendData)
@@ -269,6 +270,7 @@ export function useThemKhachHangService() {
       soDienThoai: '',
       cccd: '',
       email: '',
+      matKhau: '',
       diaChiSoNhaTenDuong: '',
       diaChiPhuongXa: '',
       diaChiQuanHuyen: '',
@@ -284,24 +286,7 @@ export function useThemKhachHangService() {
 
   // CCCD Scanning
   const scanCCCD = () => {
-    toast.info('Đang khởi động chức năng quét CCCD...')
-
-    setTimeout(() => {
-      const mockCCCDData = {
-        tenKhachHang: 'Trần Thị Bình',
-        ngaySinh: '1995-08-20',
-        gioiTinh: false,
-        cccd: '987654321098',
-        email: 'tranthiminh@example.com',
-        diaChiSoNhaTenDuong: '456 Đường XYZ',
-        diaChiPhuongXa: 'Phường Bến Nghé',
-        diaChiQuanHuyen: 'Quận 1',
-        diaChiTinhThanh: 'TP. Hồ Chí Minh'
-      }
-
-      Object.assign(customer.value, mockCCCDData)
-      toast.success('Quét CCCD thành công! Thông tin đã được điền tự động.')
-    }, 2000)
+    toast.warning('Chưa tích hợp thiết bị quét CCCD. Vui lòng nhập thông tin từ giấy tờ thật.')
   }
 
   // Go back

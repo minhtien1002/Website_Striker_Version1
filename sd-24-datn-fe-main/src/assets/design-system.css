@@ -1,0 +1,297 @@
+:root {
+  --striker-ink: #1c1917;
+  --striker-paper: #f7f5f2;
+  --striker-surface: #ffffff;
+  --striker-muted: #f5f5f4;
+  --striker-line: #e7e5e4;
+  --striker-accent: #a8372a;
+  --striker-accent-dark: #872b22;
+  --striker-font-ui: 'Be Vietnam Pro', sans-serif;
+  --striker-font-display: 'Playfair Display', Georgia, serif;
+}
+
+/* Shared UI typography: sans for controls/data, display serif remains for editorial headings. */
+body,
+#app,
+button,
+input,
+select,
+textarea,
+.form-control,
+.form-select,
+table {
+  font-family: var(--striker-font-ui, 'Be Vietnam Pro', sans-serif);
+}
+
+body {
+  background: var(--striker-paper);
+  color: var(--striker-ink);
+  font-family: var(--striker-font-ui);
+}
+
+/* Admin views share one Vietnamese UI font; component headings opt into the
+   display serif below, while data and form controls remain easy to scan. */
+.admin-layout .content-area {
+  font-family: var(--striker-font-ui, 'Be Vietnam Pro', sans-serif);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.admin-layout .content-area > * {
+  font-family: var(--striker-font-ui, 'Be Vietnam Pro', sans-serif) !important;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.admin-layout .content-area :is(button, input, select, textarea, table, .form-control, .form-select) {
+  font-family: var(--striker-font-ui, 'Be Vietnam Pro', sans-serif);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--striker-font-ui);
+}
+
+:focus-visible {
+  outline-color: var(--striker-accent);
+}
+
+.card,
+.modal-content,
+.dropdown-menu {
+  border-color: var(--striker-line);
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgb(28 25 23 / 5%);
+}
+
+.form-control,
+.form-select {
+  border-color: var(--striker-line);
+  border-radius: 6px;
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--striker-accent);
+  box-shadow: 0 0 0 0.2rem rgb(168 55 42 / 12%);
+}
+
+/* Align admin headings and surfaces with the editorial Figma system. */
+.ui-title,
+.page-title,
+.ui-modal-head,
+.ui-modal-head h1,
+.ui-modal-head h2,
+.ui-modal-head h3,
+.form-title,
+.modal-title,
+.section-title {
+  font-family: var(--striker-font-display) !important;
+  font-weight: 500 !important;
+  letter-spacing: -.025em;
+}
+
+.ui-title {
+  color: var(--striker-ink);
+  font-size: clamp(1.8rem, 2.4vw, 2.15rem) !important;
+  line-height: 1.1;
+}
+
+.page-title,
+.admin-layout .content-area .page-title {
+  color: var(--striker-ink) !important;
+  font-family: var(--striker-font-display) !important;
+  font-size: clamp(2rem, 2.5vw, 2.35rem) !important;
+  font-weight: 500 !important;
+  letter-spacing: -.035em;
+  line-height: 1.12;
+}
+
+/* A restrained brick-red italic accent keeps page headings connected to the
+   STRIKER palette without coloring long titles or reducing readability. */
+.ui-title em,
+.page-title em {
+  color: var(--striker-accent, #a8372a) !important;
+  font-style: italic;
+  font-weight: inherit;
+}
+
+.page-title em { margin-left: .2em; }
+.dark :is(.ui-title, .page-title) em { color: #e58a7f !important; }
+
+.ui-title,
+.admin-layout .content-area :is(.ui-page > .ui-header .ui-title, .product-detail-header h1) {
+  font-family: var(--striker-font-display) !important;
+  font-size: clamp(2rem, 2.5vw, 2.35rem) !important;
+  font-weight: 500 !important;
+  letter-spacing: -.035em;
+  line-height: 1.12;
+}
+
+.admin-layout .content-area .page-title-icon {
+  display: none !important;
+}
+
+.admin-layout .content-area .page-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px 28px;
+  min-width: 0;
+}
+
+.admin-layout .content-area .page-header {
+  display: flex;
+  flex-direction: column !important;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.admin-layout .content-area .page-title-section {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.admin-layout .content-area .breadcrumb-actions {
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.admin-layout .content-area .breadcrumb-actions .action-btn {
+  min-height: 40px;
+  border-radius: 6px;
+  font-size: .9rem !important;
+}
+
+.admin-layout .content-area .breadcrumb-actions .action-btn.primary {
+  border-color: var(--striker-ink, #1c1917) !important;
+  background: var(--striker-ink, #1c1917) !important;
+  color: #fff !important;
+}
+
+.admin-layout .content-area .breadcrumb-actions .action-btn.primary:hover:not(:disabled) {
+  border-color: var(--striker-accent, #a8372a) !important;
+  background: var(--striker-accent, #a8372a) !important;
+}
+
+.admin-layout .content-area .breadcrumb-actions .action-text {
+  display: inline !important;
+}
+
+.admin-layout .content-area .page-stats {
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.admin-layout .content-area .page-description {
+  font-size: .92rem;
+  line-height: 1.55;
+}
+
+.admin-layout .content-area .stat-label {
+  font-size: .8rem;
+}
+
+.admin-layout .content-area .ui-table {
+  font-size: .94rem;
+}
+
+.admin-layout .content-area :is(table, .data-table) {
+  font-size: .92rem;
+}
+
+.admin-layout .content-area :is(.ui-table, .data-table) th {
+  font-size: .84rem;
+}
+
+.ui-panel-title {
+  font-family: var(--striker-font-display) !important;
+  font-size: 1.2rem !important;
+  font-weight: 500 !important;
+  letter-spacing: -.01em;
+}
+
+.modern-sidebar .section-title {
+  font-family: var(--striker-font-ui) !important;
+  font-weight: 600 !important;
+  letter-spacing: .11em;
+}
+
+.ui-page > .ui-header {
+  align-items: center;
+  gap: 16px 24px;
+  margin-bottom: 22px;
+}
+
+.ui-panel {
+  border-color: var(--striker-line);
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgb(28 25 23 / 4%);
+}
+
+.ui-btn.primary {
+  border-color: var(--striker-ink);
+  border-radius: 4px;
+  background: var(--striker-ink);
+  box-shadow: none;
+}
+
+.ui-btn.primary:hover:not(:disabled) {
+  border-color: var(--striker-accent);
+  background: var(--striker-accent);
+}
+
+.ui-input,
+.ui-select,
+.ui-textarea {
+  min-height: 40px;
+  border-color: var(--striker-line);
+  border-radius: 5px;
+}
+
+  .ui-table-wrap {
+    border-color: var(--striker-line);
+    border-radius: 8px;
+}
+
+@media (max-width: 900px) {
+  .admin-layout .content-area .page-heading-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .admin-layout .content-area .breadcrumb-actions {
+    justify-content: flex-start;
+  }
+
+  .admin-layout .content-area .page-stats {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-layout .content-area .page-heading-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .admin-layout .content-area .breadcrumb-actions {
+    justify-content: flex-start;
+  }
+
+  .admin-layout .content-area .page-stats {
+    justify-content: flex-start;
+  }
+
+  .admin-layout .content-area :is(.page-title, .ui-title) {
+    font-size: 1.85rem !important;
+  }
+}

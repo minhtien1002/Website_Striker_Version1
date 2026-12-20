@@ -1,6 +1,7 @@
 package com.example.sd_24_striker_be.controller;
 
 import com.example.sd_24_striker_be.dto.request.PaymentRequest;
+import com.example.sd_24_striker_be.config.VNPayConfig;
 import com.example.sd_24_striker_be.service.VNPayService;
 import com.example.sd_24_striker_be.service.bill.impl.HoaDonServiceImpl;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,6 +26,9 @@ public class VNPayController {
     @Autowired
     private HoaDonServiceImpl hoaDonService;
 
+    @Autowired
+    private VNPayConfig vnPayConfig;
+
     @Value("${admin.frontend.url}")
     private String adminFrontendUrl;
 
@@ -40,7 +44,7 @@ public class VNPayController {
             // trong DB; callback cũng kiểm tra lại đúng số tiền này.
             long amount = hoaDonService.calculatePendingInvoiceTotal(paymentRequest.getInvoiceId()).longValueExact();
             String orderInfo = "Thanh toan hoa don " + paymentRequest.getInvoiceId();
-            String returnUrl = "http://localhost:8080/api/payment/vnpay-return";
+            String returnUrl = vnPayConfig.vnp_ReturnUrl;
             String invoiceId = paymentRequest.getInvoiceId().toString();
 
             // Create VNPay payment URL

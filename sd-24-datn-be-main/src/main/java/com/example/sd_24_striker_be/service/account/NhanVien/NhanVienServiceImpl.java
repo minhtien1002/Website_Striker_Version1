@@ -50,6 +50,12 @@ public class NhanVienServiceImpl implements NhanVienService {
         // Create TaiKhoan first
         QuyenHan quyenHan = quyenHanRepository.findById(request.getIdQuyenHan())
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy quyền hạn với ID: " + request.getIdQuyenHan()));
+        if (quyenHan.getCapQuyenHan() == null || quyenHan.getCapQuyenHan() != 2) {
+            throw new IllegalArgumentException("Quyền được chọn không phải quyền nhân viên");
+        }
+        if (request.getMatKhau() == null || request.getMatKhau().length() < 8) {
+            throw new IllegalArgumentException("Mật khẩu nhân viên phải có ít nhất 8 ký tự");
+        }
         
         TaiKhoan taiKhoan = TaiKhoan.builder()
                 .ma(generateTaiKhoanMa())
@@ -58,7 +64,7 @@ public class NhanVienServiceImpl implements NhanVienService {
                 .soDienThoai(request.getSoDienThoai())
                 // Phải băm BCrypt: AuthService.login so bằng passwordEncoder.matches(), lưu chuỗi
                 // thô thì nhân viên mới tạo không bao giờ đăng nhập được (và lộ mật khẩu trong DB)
-                .matKhau(request.getMatKhau() != null ? passwordEncoder.encode(request.getMatKhau()) : null)
+                .matKhau(passwordEncoder.encode(request.getMatKhau()))
                 .idQuyenHan(quyenHan)
                 .deleted(false)
                 .build();

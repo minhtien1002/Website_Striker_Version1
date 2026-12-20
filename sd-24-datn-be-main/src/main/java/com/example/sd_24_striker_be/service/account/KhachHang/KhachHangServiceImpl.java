@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Date;
@@ -31,6 +32,7 @@ public class KhachHangServiceImpl implements KhachHangService {
     private final TaiKhoanRepository taiKhoanRepository;
     private final QuyenHanRepository quyenHanRepository;
     private final DiaChiKhachHangRepository diaChiKhachHangRepository;
+    private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     @Override
     @Transactional(readOnly = true)
@@ -74,13 +76,19 @@ public class KhachHangServiceImpl implements KhachHangService {
 
         QuyenHan quyenHan = quyenHanRepository.findById(3)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy quyền hạn khách hàng (ID=3)"));
+        if (quyenHan.getCapQuyenHan() == null || quyenHan.getCapQuyenHan() != 3) {
+            throw new IllegalStateException("Quyền ID=3 không phải quyền khách hàng");
+        }
+        if (request.getMatKhau() == null || request.getMatKhau().length() < 8) {
+            throw new IllegalArgumentException("Mật khẩu khách hàng phải có ít nhất 8 ký tự");
+        }
 
         TaiKhoan taiKhoan = TaiKhoan.builder()
                 .ma(generateTaiKhoanMa())
                 .tenDangNhap(generateTenDangNhap(request.getTen(), request.getNgaySinh()))
                 .email(request.getEmail())
                 .soDienThoai(request.getSoDienThoai())
-                .matKhau(request.getMatKhau())
+                .matKhau(passwordEncoder.encode(request.getMatKhau()))
                 .idQuyenHan(quyenHan)
                 .deleted(true)
                 .build();

@@ -2,7 +2,7 @@
   <div class="ui-page">
     <div class="ui-header">
       <div>
-        <h1 class="ui-title">Thêm sản phẩm</h1>
+        <h1 class="ui-title">Thêm <em>sản phẩm</em></h1>
         <p class="ui-sub">Nhập thông tin chung rồi chọn màu sắc, kích cỡ để tạo các biến thể. Dự án chỉ dùng giá bán.</p>
       </div>
       <button class="ui-btn" @click="router.push('/san-pham')"><iconify-icon icon="solar:arrow-left-linear"></iconify-icon> Quay lại</button>

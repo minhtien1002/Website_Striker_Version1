@@ -7,12 +7,15 @@ import { useToast } from 'vue-toastification'; // Chỉ import useToast
 import Header from './components/Header.vue';
 import Footer from './components/Footer.vue';
 import ConfirmDialog from './components/ConfirmDialog.vue';
+import SupportAssistant from './components/SupportAssistant.vue';
 import { useConfirm } from './composables/useConfirm.js';
+import { cartService } from './services/cartAPI.js';
+import { API_BASE_URL } from './config/api.js'
 
 const { confirm } = useConfirm();
 
 // Base URL for the APIs
-const baseURL = 'http://localhost:8080/api';
+const baseURL = API_BASE_URL;
 const banHangClientUrl = `${baseURL}/ban-hang-client`;
 
 // Initialize router and toast
@@ -58,9 +61,10 @@ const fetchCartDetails = async () => {
   }
   isLoading.value = true;
   try {
-    const res = await axios.get(`${banHangClientUrl}/gio-hang/${savedInvoiceId}`);
-    if (res.data && res.data.items) {
-      cart.value = res.data.items.map(item => ({
+    // Service xác minh ID giỏ còn thuộc đúng phiên/tài khoản trước khi đọc.
+    const data = await cartService.getCart();
+    if (data && data.items) {
+      cart.value = data.items.map(item => ({
         id: item.id,
         maCtsp: item.maSanPham,
         tenSanPham: item.tenSanPham,
@@ -80,7 +84,7 @@ const fetchCartDetails = async () => {
     
     if (err.response?.status === 400) {
       console.log('Cart invoice may have been completed. Clearing localStorage.');
-      localStorage.removeItem('currentInvoiceId');
+      cartService.clearCurrentInvoice();
       cart.value = [];
       
       const isSuccessPage = (route.path === '/orders' || route.path === '/account/purchase-history') &&
@@ -99,18 +103,6 @@ const fetchCartDetails = async () => {
   }
 };
 
-// Function to create pending invoice (new API)
-const createPendingInvoice = async () => {
-  try {
-    const response = await axios.post(`${banHangClientUrl}/hoa-don-cho`);
-    return response.data;
-  } catch (err) {
-    console.error('Lỗi khi tạo hóa đơn chờ:', err);
-    toast.error('Không thể tạo hóa đơn chờ. Vui lòng thử lại.');
-    return null;
-  }
-};
-
 // Function to add an item to the cart
 const addToCart = async (item) => {
   const ok = await confirm({
@@ -122,28 +114,8 @@ const addToCart = async (item) => {
   isLoading.value = true;
 
   try {
-    let savedInvoiceId = localStorage.getItem('currentInvoiceId');
-
-    if (!savedInvoiceId) {
-      const invoiceData = await createPendingInvoice();
-      if (!invoiceData) {
-        isLoading.value = false;
-        return;
-      }
-      savedInvoiceId = invoiceData.id;
-      localStorage.setItem('currentInvoiceId', savedInvoiceId);
-    }
-    
-    const addToCartRequest = {
-      idChiTietSanPham: item.id,
-      soLuong: 1,
-      gia: item.giaBan || item.price
-    };
-
-    await axios.post(
-      `${banHangClientUrl}/gio-hang/${savedInvoiceId}/them-san-pham`,
-      addToCartRequest
-    );
+    // Luôn đi qua service để giỏ cũ của Khách lẻ không bị dùng lại sau đăng nhập.
+    await cartService.addToCart(item.id, 1, item.giaBan || item.price);
     
     await fetchCartDetails();
     router.push('/cart');
@@ -236,7 +208,7 @@ const handlePaymentReturn = async (query) => {
   localStorage.removeItem('pendingRemainderInvoiceId');
   if (query.status === 'success') {
     if (remainder) localStorage.setItem('currentInvoiceId', remainder);
-    else localStorage.removeItem('currentInvoiceId');
+    else cartService.clearCurrentInvoice();
   } else if (remainder) {
     const current = localStorage.getItem('currentInvoiceId');
     try { if (current) await axios.post(`${banHangClientUrl}/gio-hang/${remainder}/gop-vao/${current}`); } catch { /* bỏ qua */ }
@@ -264,28 +236,30 @@ watch(() => route.query, (q) => { handlePaymentReturn(q); });
     <!-- Main layout with header/footer -->
     <Header :total-price="totalPrice" />
     <main class="pt-0">
-      <router-view></router-view>
+      <router-view v-slot="{ Component, route: viewRoute }">
+        <Transition name="store-page" mode="out-in">
+          <component :is="Component" :key="viewRoute.matched[0]?.path || viewRoute.path" />
+        </Transition>
+      </router-view>
     </main>
     <Footer />
   </div>
 
   <!-- Hộp xác nhận dùng chung cho mọi thao tác của khách hàng -->
   <ConfirmDialog />
+  <SupportAssistant v-if="!isAuthRoute" />
 </template>
 
 <style>
 /* Global styles go here if needed, but Tailwind is preferred */
 html {
-  /* Cỡ chữ gốc lớn hơn mặc định trình duyệt để dễ đọc hơn - các đơn vị rem sẽ tự scale theo. */
-  font-size: 17px;
+  font-size: 16px;
 }
 
 body {
-  background-color: #f7f9fc;
-  /* Nunito: chữ tròn trịa, dễ đọc hơn - đồng bộ với toàn bộ trang. */
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
-  /* Đậm hơn mặc định (400) một chút để chữ rõ ràng, dễ đọc hơn. */
-  font-weight: 500;
+  background-color: #f7f5f2;
+  font-family: 'Be Vietnam Pro', sans-serif;
+  font-weight: 400;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

@@ -1,11 +1,14 @@
 import axios from 'axios';
+import { attachAuthToken } from './authHttp.js';
+
+attachAuthToken(axios);
 
 // Authentication Service
 class AuthService {
   constructor() {
     this.user = JSON.parse(localStorage.getItem('user_info') || 'null');
     this.isLoggedIn = localStorage.getItem('is_logged_in') === 'true';
-    this.baseURL = 'http://localhost:8080/api/auth';
+    this.baseURL = 'http://localhost:8085/api/auth';
   }
 
   async login(credentials) {
@@ -17,6 +20,8 @@ class AuthService {
       });
 
       if (response.data.success) {
+        if (!response.data.sessionToken) throw new Error('Máy chủ không cấp phiên đăng nhập. Vui lòng thử lại.');
+        localStorage.setItem('auth_token', response.data.sessionToken);
         // Map backend response to frontend format
         const userInfo = {
           id: response.data.id,
@@ -51,6 +56,8 @@ class AuthService {
     } catch (error) {
       if (error.response && error.response.data && error.response.data.message) {
         throw new Error(error.response.data.message);
+      } else if (error instanceof Error && error.message !== 'Network Error') {
+        throw error;
       } else {
         throw new Error('Lỗi kết nối đến server');
       }
@@ -73,6 +80,7 @@ class AuthService {
 
     // Clear local storage
     localStorage.removeItem('user_info');
+    localStorage.removeItem('auth_token');
     localStorage.removeItem('is_logged_in');
     localStorage.removeItem('remember_me');
     
@@ -82,7 +90,7 @@ class AuthService {
 
   // Utility methods
   isAuthenticated() {
-    return this.isLoggedIn && !!this.user;
+    return this.isLoggedIn && !!this.user && !!localStorage.getItem('auth_token');
   }
 
   getUser() {
@@ -119,8 +127,7 @@ class AuthService {
       const employeePermissions = [
         'ban-tai-quay', // Sales counter
         'hoa-don', // Invoices
-        'khach-hang', // Customers
-        'phieu-giam-gia' // Vouchers
+        'khach-hang' // Read-only customer lookup
       ];
       return employeePermissions.includes(permission);
     }

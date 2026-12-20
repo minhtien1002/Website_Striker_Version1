@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-const API_BASE_URL = 'http://localhost:8080/api/khach-hang/validate'
+const API_BASE_URL = 'http://localhost:8085/api/khach-hang/validate'
 
 const khachHangValidationAPI = {
   // Validate customer data for creation

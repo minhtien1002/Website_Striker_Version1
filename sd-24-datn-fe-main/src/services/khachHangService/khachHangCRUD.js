@@ -120,9 +120,9 @@ export const createCustomer = async (customerData, toast) => {
       cccd: customerData.cccd,
 
       // TaiKhoan fields
-      email: customerData.email || `${customerData.tenKhachHang.toLowerCase().replace(/\s+/g, '')}@customer.com`,
+      email: customerData.email || null,
       soDienThoai: customerData.soDienThoai,
-      matKhau: '123456', // Default password
+      matKhau: customerData.matKhau,
 
       // Address fields
       thanhPho: customerData.diaChiTinhThanh || '',

@@ -29,6 +29,7 @@ export const khachHangConfig = {
     ngaySinh: '',
     cccd: '',
     email: '',
+    matKhau: '',
     diaChi: '',
     ngayTao: '',
     ngayCapNhat: '',
@@ -73,7 +74,7 @@ export const getBreadcrumbActions = (callbacks) => [
   },
   {
     label: 'Xuất Excel',
-    type: 'primary',
+    type: 'default',
     handler: callbacks.exportToExcel
   },
   {

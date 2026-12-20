@@ -333,6 +333,7 @@ export function useHoaDonLogic() {
   const switchTabLocal = async (tabId) => {
     activeTab.value = tabId;
     switchTabService(tabId, tabs.value, filters.value, toast);
+    tempFilters.value.trangThaiId = filters.value.trangThaiId;
     currentPage.value = 0;
     await loadInvoices(); // Reload data for new tab
   };
@@ -415,6 +416,21 @@ export function useHoaDonLogic() {
     return statusCounts.value[key] || 0;
   };
 
+  const routeStatusFilter = (queryValue) => {
+    const value = Array.isArray(queryValue) ? queryValue[0] : queryValue;
+    return ['1', '4', '7'].includes(String(value || '')) ? String(value) : '';
+  };
+
+  const syncStatusFilterFromRoute = async (queryValue) => {
+    const status = routeStatusFilter(queryValue);
+    if (filters.value.trangThaiId === status && tempFilters.value.trangThaiId === status) return;
+    filters.value.trangThaiId = status;
+    tempFilters.value.trangThaiId = status;
+    activeTab.value = 'all';
+    currentPage.value = 0;
+    await loadInvoices();
+  };
+
   // Event listeners and lifecycle
   emitter.on('invoice-completed', (invoice) => {
     console.log('Nhận được sự kiện invoice-completed:', invoice);
@@ -423,10 +439,15 @@ export function useHoaDonLogic() {
   });
 
   onMounted(() => {
+    const initialStatus = routeStatusFilter(route.query.status);
+    filters.value.trangThaiId = initialStatus;
+    tempFilters.value.trangThaiId = initialStatus;
     loadInvoices();
     loadStatusCounts();
     loadPriceRange();
   });
+
+  watch(() => route.query.status, (status) => syncStatusFilterFromRoute(status));
 
   watch(allInvoices, () => {
     updateTotalRevenue();

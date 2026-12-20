@@ -1,9 +1,12 @@
 package com.example.sd_24_striker_be.service.bill.impl;
 
+import com.example.sd_24_striker_be.common.bill.HoaDonCodeGenerator;
+import com.example.sd_24_striker_be.common.ThongTinKhachHangValidator;
 import com.example.sd_24_striker_be.common.sale.VoucherCalculator;
 import com.example.sd_24_striker_be.common.bill.HoaDonDetailMapper;
 import com.example.sd_24_striker_be.common.bill.HoaDonMapper;
 import com.example.sd_24_striker_be.common.bill.HoaDonStatus;
+import com.example.sd_24_striker_be.common.bill.CarrierCode;
 import com.example.sd_24_striker_be.dto.bill.response.HoaDonDTOResponse;
 import com.example.sd_24_striker_be.dto.bill.response.HoaDonDetailResponse;
 import com.example.sd_24_striker_be.dto.bill.request.UpdateCustomerRequest;
@@ -42,12 +45,15 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -86,6 +92,9 @@ public class HoaDonServiceImpl implements HoaDonService {
 
     @Autowired
     private ChiTietSanPhamRepository chiTietSanPhamRepository;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @Autowired
     private HinhThucThanhToanRepository hinhThucThanhToanRepository;
@@ -140,7 +149,7 @@ public class HoaDonServiceImpl implements HoaDonService {
                 .collect(Collectors.toList());
 
         return new HoaDonDetailResponse.Builder()
-                .withHoaDonInfo(hoaDon, hoaDon.getIdPhieuGiamGia())
+                .withHoaDonInfo(hoaDon, hoaDon.getIdPhieuGiamGia(), hoaDon.getIdPhieuGiamGiaPhiShip())
                 .withNhanVienInfo(hoaDon.getIdNhanVien())
                 .withThanhToanInfos(thanhToanInfos)
                 .withSanPhamChiTietInfos(sanPhamChiTietInfos)
@@ -195,6 +204,21 @@ public class HoaDonServiceImpl implements HoaDonService {
     @Override
     @Transactional
     public synchronized HoaDonDTOResponse updateHoaDonStatusWithNote(Integer id, Short trangThai, Integer idNhanVien, String ghiChu) {
+        return updateHoaDonStatusInternal(id, trangThai, idNhanVien, ghiChu, null, null, null, null);
+    }
+
+    @Override
+    @Transactional
+    public synchronized HoaDonDTOResponse updateHoaDonStatusWithShipping(Integer id, Short trangThai, Integer idNhanVien,
+                                                                          String ghiChu, String donViVanChuyen, String maVanDon,
+                                                                          String tenShipper, String sdtShipper) {
+        return updateHoaDonStatusInternal(id, trangThai, idNhanVien, ghiChu,
+                donViVanChuyen, maVanDon, tenShipper, sdtShipper);
+    }
+
+    private HoaDonDTOResponse updateHoaDonStatusInternal(Integer id, Short trangThai, Integer idNhanVien,
+                                                          String ghiChu, String donViVanChuyen, String maVanDon,
+                                                          String tenShipper, String sdtShipper) {
         HoaDon hoaDon = hoaDonRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Hóa đơn không tồn tại hoặc đã bị xóa"));
 
@@ -202,11 +226,57 @@ public class HoaDonServiceImpl implements HoaDonService {
             throw new RuntimeException("Đơn tại quầy không có trạng thái vận chuyển, không thể cập nhật trạng thái");
         }
         Short currentStatus = hoaDon.getTrangThai();
+        if (Short.valueOf(HoaDonStatus.DANG_VAN_CHUYEN).equals(currentStatus)
+                && Short.valueOf(HoaDonStatus.DA_HOAN_THANH).equals(trangThai)) {
+            throw new RuntimeException("Khách hàng phải xác nhận đã nhận hàng; cửa hàng không thể tự xác nhận giao thành công");
+        }
         Short buocTiepTheo = currentStatus == null ? null : HoaDonStatus.NEXT.get(currentStatus);
         if (trangThai == null || !trangThai.equals(buocTiepTheo)) {
             throw new RuntimeException("Không thể chuyển từ \"" + HoaDonStatus.toLabel(currentStatus) + "\" sang \""
                     + HoaDonStatus.toLabel(trangThai) + "\""
                     + (buocTiepTheo != null ? ". Bước tiếp theo hợp lệ: \"" + HoaDonStatus.toLabel(buocTiepTheo) + "\"" : ""));
+        }
+
+        CarrierCode selectedCarrier = null;
+        String normalizedTrackingCode = null;
+        if (Short.valueOf(HoaDonStatus.DANG_VAN_CHUYEN).equals(trangThai)) {
+            if (donViVanChuyen == null || donViVanChuyen.isBlank()) {
+                throw new RuntimeException("Vui lòng chọn đơn vị vận chuyển");
+            }
+            String normalizedCarrier = CarrierCode.normalizeOrCustomName(donViVanChuyen);
+            selectedCarrier = CarrierCode.fromCode(normalizedCarrier).orElse(null);
+            if (normalizedCarrier.isBlank() || normalizedCarrier.length() > 100
+                    || normalizedCarrier.chars().anyMatch(Character::isISOControl)) {
+                throw new RuntimeException("Tên đơn vị vận chuyển phải có nội dung, tối đa 100 ký tự và không chứa ký tự điều khiển");
+            }
+            if (selectedCarrier == CarrierCode.NOI_BO
+                    && ((tenShipper == null || tenShipper.isBlank()) || (sdtShipper == null || sdtShipper.isBlank()))) {
+                throw new RuntimeException("Giao hàng nội bộ cần có tên và số điện thoại shipper được phân công");
+            }
+            normalizedTrackingCode = maVanDon == null ? "" : maVanDon.trim();
+            if (normalizedTrackingCode.isBlank() && selectedCarrier == CarrierCode.NOI_BO) {
+                String invoiceReference = hoaDon.getMa() == null || hoaDon.getMa().isBlank()
+                        ? String.format("%06d", hoaDon.getId())
+                        : hoaDon.getMa().replaceAll("[^A-Za-z0-9]", "").toUpperCase(java.util.Locale.ROOT);
+                normalizedTrackingCode = "NB-" + invoiceReference;
+            }
+            if (normalizedTrackingCode.isBlank()) {
+                throw new RuntimeException("Vui lòng nhập mã vận đơn để khách hàng theo dõi");
+            }
+            if (normalizedTrackingCode.length() > 100
+                    || (tenShipper != null && tenShipper.trim().length() > 100)
+                    || (sdtShipper != null && sdtShipper.trim().length() > 30)) {
+                throw new RuntimeException("Mã vận đơn không được vượt quá 100 ký tự; tên và số điện thoại shipper cũng phải đúng giới hạn");
+            }
+            String normalizedShipperPhone = sdtShipper == null ? "" : sdtShipper.replaceAll("[\\s().-]", "");
+            if (!normalizedShipperPhone.isBlank()
+                    && !normalizedShipperPhone.matches("(?:0\\d{9}|\\+?84\\d{9})")) {
+                throw new RuntimeException("Số điện thoại shipper không hợp lệ");
+            }
+            hoaDon.setDonViVanChuyen(selectedCarrier == null ? normalizedCarrier : selectedCarrier.getCode());
+            hoaDon.setMaVanDon(normalizedTrackingCode);
+            hoaDon.setTenShipper(tenShipper == null || tenShipper.isBlank() ? null : tenShipper.trim());
+            hoaDon.setSdtShipper(normalizedShipperPhone.isBlank() ? null : normalizedShipperPhone);
         }
 
         if (hoaDon.getDeleted()) {
@@ -241,7 +311,15 @@ public class HoaDonServiceImpl implements HoaDonService {
             hanhDong += " - Đã trừ tồn kho";
         }
         lichSuHoaDon.setHanhDong(hanhDong);
-        lichSuHoaDon.setGhiChu(ghiChu != null && !ghiChu.isBlank() ? ghiChu.trim() : null);
+        String ghiChuLichSu = ghiChu != null && !ghiChu.isBlank() ? ghiChu.trim() : null;
+        if (normalizedTrackingCode != null) {
+            String carrierLabel = selectedCarrier == null
+                    ? hoaDon.getDonViVanChuyen()
+                    : selectedCarrier.getLabel() + " (" + selectedCarrier.getCode() + ")";
+            String banGiao = "Bàn giao cho " + carrierLabel + " - Mã vận đơn: " + normalizedTrackingCode;
+            ghiChuLichSu = ghiChuLichSu == null ? banGiao : banGiao + " · " + ghiChuLichSu;
+        }
+        lichSuHoaDon.setGhiChu(ghiChuLichSu);
 
         lichSuHoaDon.setThoiGian(new java.sql.Timestamp(System.currentTimeMillis()));
         lichSuHoaDon.setIdNhanVien(nhanVienThucHien);
@@ -303,8 +381,8 @@ public class HoaDonServiceImpl implements HoaDonService {
         HoaDon reloadedInvoice = hoaDonRepository.findById(savedInvoice.getId())
                 .orElseThrow(() -> new RuntimeException("Failed to reload saved invoice"));
 
-        if (reloadedInvoice.getMa() == null || reloadedInvoice.getMa().isEmpty()) {
-            String generatedMa = "HD" + String.format("%06d", reloadedInvoice.getId());
+        String generatedMa = HoaDonCodeGenerator.fromId(reloadedInvoice.getId());
+        if (!generatedMa.equals(reloadedInvoice.getMa())) {
             reloadedInvoice.setMa(generatedMa);
             reloadedInvoice = hoaDonRepository.save(reloadedInvoice);
         }
@@ -368,6 +446,11 @@ public class HoaDonServiceImpl implements HoaDonService {
 
             gioHangRepository.findByHoaDonId(id).ifPresent(gioHang -> {
                 List<GioHangChiTiet> gioHangChiTietList = gioHangChiTietRepository.findByGioHangId(gioHang.getId());
+                for (GioHangChiTiet item : gioHangChiTietList) {
+                    if (chiTietSanPhamRepository.releaseReservedStock(item.getIdChiTietSp().getId(), item.getSoLuong()) != 1) {
+                        throw new IllegalStateException("Không thể trả tồn kho cho biến thể " + item.getIdChiTietSp().getId());
+                    }
+                }
                 if (!gioHangChiTietList.isEmpty()) {
                     gioHangChiTietRepository.deleteAll(gioHangChiTietList);
                 }
@@ -394,12 +477,50 @@ public class HoaDonServiceImpl implements HoaDonService {
     @Override
     @Transactional
     public PaymentResponse processPayment(PaymentRequest paymentRequest) {
+        if (paymentRequest == null) {
+            return PaymentResponse.error("Thông tin thanh toán không hợp lệ");
+        }
         try {
+            String phuongThuc = paymentRequest.getPhuongThucThanhToan() == null
+                    ? "" : paymentRequest.getPhuongThucThanhToan().trim();
+            if (!List.of("Tiền mặt", "Chuyển khoản", "Kết hợp", "VnPay").stream()
+                    .anyMatch(method -> method.equalsIgnoreCase(phuongThuc))) {
+                return PaymentResponse.error("Phương thức thanh toán không hợp lệ");
+            }
+            paymentRequest.setPhuongThucThanhToan(phuongThuc);
+
+            BigDecimal tienMat = paymentRequest.getTienMat() != null ? paymentRequest.getTienMat() : BigDecimal.ZERO;
+            BigDecimal tienChuyenKhoan = paymentRequest.getTienChuyenKhoan() != null
+                    ? paymentRequest.getTienChuyenKhoan() : BigDecimal.ZERO;
+            if (tienMat.signum() < 0 || tienChuyenKhoan.signum() < 0) {
+                return PaymentResponse.error("Tiền khách đưa và tiền chuyển khoản không được âm");
+            }
+            if (tienMat.stripTrailingZeros().scale() > 0 || tienChuyenKhoan.stripTrailingZeros().scale() > 0) {
+                return PaymentResponse.error("Tiền khách đưa và tiền chuyển khoản phải là số nguyên đồng");
+            }
+            if ("Tiền mặt".equalsIgnoreCase(phuongThuc) && tienChuyenKhoan.signum() > 0) {
+                return PaymentResponse.error("Phương thức tiền mặt không nhận số tiền chuyển khoản");
+            }
+            if ("Chuyển khoản".equalsIgnoreCase(phuongThuc) && tienMat.signum() > 0) {
+                return PaymentResponse.error("Phương thức chuyển khoản không nhận tiền mặt");
+            }
+            if ("Kết hợp".equalsIgnoreCase(phuongThuc) && tienChuyenKhoan.signum() <= 0) {
+                return PaymentResponse.error("Tiền chuyển khoản trong phương thức kết hợp phải lớn hơn 0");
+            }
+
+            if (paymentRequest.getHoaDonId() == null) {
+                return PaymentResponse.error("ID hóa đơn không được để trống");
+            }
             HoaDon hoaDon = hoaDonRepository.findById(paymentRequest.getHoaDonId())
                     .orElseThrow(() -> new RuntimeException("Hóa đơn không tồn tại"));
 
             if (hoaDon.getTrangThai() != 0) {
                 return PaymentResponse.error("Hóa đơn đã được thanh toán hoặc không ở trạng thái chờ");
+            }
+
+            String phoneError = ThongTinKhachHangValidator.soDienThoai(hoaDon.getSoDienThoaiKhachHang());
+            if (phoneError != null) {
+                return PaymentResponse.error("Cần số điện thoại liên hệ hợp lệ trước khi thanh toán: " + phoneError);
             }
 
             Optional<GioHang> gioHangTinhTien = gioHangRepository.findByHoaDonId(hoaDon.getId());
@@ -411,15 +532,7 @@ public class HoaDonServiceImpl implements HoaDonService {
                 return PaymentResponse.error("Giỏ hàng trống, không thể thanh toán");
             }
 
-            // 1. KIỂM TRA TỒN KHO TRƯỚC KHI THANH TOÁN
-            // Đảm bảo rằng tất cả sản phẩm trong giỏ đều đủ hàng
-            for (GioHangChiTiet dong : dongGioHang) {
-                ChiTietSanPham ctsp = dong.getIdChiTietSp();
-                if (ctsp.getSoLuongTonKho() < dong.getSoLuong()) {
-                    return PaymentResponse.error("Sản phẩm '" + ctsp.getIdSanPham().getTenSanPham()
-                            + "' không đủ tồn kho (Chỉ còn " + ctsp.getSoLuongTonKho() + ")");
-                }
-            }
+            // POS stock was already reserved when each cart line was added.
 
             BigDecimal tienSanPham = BigDecimal.ZERO;
             for (GioHangChiTiet dong : dongGioHang) {
@@ -444,12 +557,20 @@ public class HoaDonServiceImpl implements HoaDonService {
             BigDecimal tongTien = tienSanPham;
             BigDecimal tongTienSauGiam = tongTien.subtract(tienGiam);
 
-            BigDecimal tienMat = paymentRequest.getTienMat() != null ? paymentRequest.getTienMat() : BigDecimal.ZERO;
-            BigDecimal tienChuyenKhoan = paymentRequest.getTienChuyenKhoan() != null ? paymentRequest.getTienChuyenKhoan() : BigDecimal.ZERO;
-            String phuongThuc = paymentRequest.getPhuongThucThanhToan();
+            // The cashier confirms the displayed total. If a product promotion changed while
+            // this draft was open, refresh its server-side prices and require a fresh confirmation.
+            if (paymentRequest.getTongTienSauGiam() == null) {
+                return PaymentResponse.error("Thiếu tổng tiền cần xác nhận trước khi thanh toán");
+            }
+            if (paymentRequest.getTongTienSauGiam().compareTo(tongTienSauGiam) != 0) {
+                gioHangTinhTien.get().setTongTien(tienSanPham);
+                gioHangRepository.save(gioHangTinhTien.get());
+                return PaymentResponse.error("Giá sản phẩm hoặc đợt giảm giá đã thay đổi. Vui lòng kiểm tra lại giỏ hàng và số tiền khách đưa.");
+            }
+
             BigDecimal tienThua = BigDecimal.ZERO;
 
-            if ("Tiền mặt".equals(phuongThuc)) {
+            if ("Tiền mặt".equalsIgnoreCase(phuongThuc)) {
                 if (tienMat.signum() == 0) {
                     tienMat = tongTienSauGiam;
                 } else if (tienMat.compareTo(tongTienSauGiam) < 0) {
@@ -457,7 +578,7 @@ public class HoaDonServiceImpl implements HoaDonService {
                 }
                 tienThua = tienMat.subtract(tongTienSauGiam);
                 tienChuyenKhoan = BigDecimal.ZERO;
-            } else if ("Chuyển khoản".equals(phuongThuc) || "VnPay".equalsIgnoreCase(phuongThuc)) {
+            } else if ("Chuyển khoản".equalsIgnoreCase(phuongThuc) || "VnPay".equalsIgnoreCase(phuongThuc)) {
                 tienMat = BigDecimal.ZERO;
                 tienChuyenKhoan = tongTienSauGiam;
             } else {
@@ -481,6 +602,10 @@ public class HoaDonServiceImpl implements HoaDonService {
             hoaDon.setPhiVanChuyen(BigDecimal.ZERO);
             hoaDon.setTongTien(tongTien);
             hoaDon.setTongTienSauGiam(tongTienSauGiam);
+            hoaDon.setTienGiamHangDaApDung(
+                    phieuGiamGia != null && !VoucherCalculator.isShippingVoucher(phieuGiamGia)
+                            ? tienGiam : BigDecimal.ZERO);
+            hoaDon.setTienGiamShipDaApDung(BigDecimal.ZERO);
             java.sql.Timestamp now = new java.sql.Timestamp(System.currentTimeMillis());
             hoaDon.setUpdatedAt(now);
             hoaDon.setNgayThanhToan(now);
@@ -506,15 +631,24 @@ public class HoaDonServiceImpl implements HoaDonService {
             }
             hoaDonChiTietRepository.flush();
 
-            // Gọi hàm trừ kho (đã được kiểm tra ở trên)
-            deductStockForHoaDon(hoaDon);
+            // Convert the POS reservation into a sale; do not deduct stock twice.
+            phieuGiamGiaServices.truLuotSuDung(hoaDon.getIdPhieuGiamGia());
+            Map<Integer, Integer> soldQuantityByVariant = new TreeMap<>();
+            for (GioHangChiTiet item : dongGioHang) {
+                soldQuantityByVariant.merge(item.getIdChiTietSp().getId(), item.getSoLuong(), Integer::sum);
+            }
+            for (Map.Entry<Integer, Integer> entry : soldQuantityByVariant.entrySet()) {
+                if (chiTietSanPhamRepository.recordReservedSale(entry.getKey(), entry.getValue()) != 1) {
+                    throw new IllegalStateException("Không thể ghi nhận số lượng đã bán cho biến thể " + entry.getKey());
+                }
+            }
 
             // 3. DỌN DẸP GIỎ HÀNG
             gioHangChiTietRepository.deleteAll(dongGioHang);
             gioHangRepository.delete(gioHangTinhTien.get());
 
             // 4. LƯU HÌNH THỨC THANH TOÁN
-            if (paymentRequest.getTienMat().signum() > 0 || "Tiền mặt".equals(phuongThuc)) {
+            if (paymentRequest.getTienMat().signum() > 0 || "Tiền mặt".equalsIgnoreCase(phuongThuc)) {
                 luuHinhThucThanhToan(hoaDon, "Tiền mặt", paymentRequest.getTienMat(), BigDecimal.ZERO);
             }
             if (paymentRequest.getTienChuyenKhoan().signum() > 0) {
@@ -763,20 +897,23 @@ public class HoaDonServiceImpl implements HoaDonService {
         BigDecimal subtotal = items.stream()
                 .map(item -> item.getGia().multiply(BigDecimal.valueOf(item.getSoLuong())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal discount = BigDecimal.ZERO;
-        if (hoaDon.getIdPhieuGiamGia() != null) {
-            String validationError = VoucherCalculator.validate(hoaDon.getIdPhieuGiamGia(), subtotal);
-            if (validationError != null) {
-                throw new RuntimeException(validationError);
-            }
-            phieuGiamGiaServices.kiemTraQuyenSuDung(hoaDon.getIdPhieuGiamGia(), hoaDon.getIdKhachHang());
-            discount = VoucherCalculator.discountAmount(hoaDon.getIdPhieuGiamGia(), subtotal);
-        }
-        BigDecimal total = subtotal.subtract(discount);
+        BigDecimal shippingFee = hoaDon.getPhiVanChuyen() != null ? hoaDon.getPhiVanChuyen() : BigDecimal.ZERO;
+        BigDecimal productDiscount = calculateVoucherDiscount(hoaDon.getIdPhieuGiamGia(), subtotal, shippingFee, hoaDon);
+        BigDecimal shippingDiscount = calculateVoucherDiscount(hoaDon.getIdPhieuGiamGiaPhiShip(), subtotal, shippingFee, hoaDon);
+        BigDecimal total = subtotal.add(shippingFee).subtract(productDiscount).subtract(shippingDiscount).max(BigDecimal.ZERO);
         if (total.signum() <= 0) {
             throw new RuntimeException("Số tiền thanh toán phải lớn hơn 0");
         }
         return total;
+    }
+
+    private BigDecimal calculateVoucherDiscount(PhieuGiamGia voucher, BigDecimal subtotal,
+                                                BigDecimal shippingFee, HoaDon hoaDon) {
+        if (voucher == null) return BigDecimal.ZERO;
+        String validationError = VoucherCalculator.validate(voucher, subtotal);
+        if (validationError != null) throw new RuntimeException(validationError);
+        phieuGiamGiaServices.kiemTraQuyenSuDung(voucher, hoaDon.getIdKhachHang());
+        return VoucherCalculator.discountAmount(voucher, subtotal, shippingFee);
     }
 
     @Override
@@ -807,7 +944,7 @@ public class HoaDonServiceImpl implements HoaDonService {
     private void deductStockForHoaDon(HoaDon hoaDon) {
         List<HoaDonChiTiet> chiTietList = hoaDonChiTietRepository.findByHoaDonId(hoaDon.getId());
 
-        Map<Integer, Integer> soLuongTheoBienThe = new HashMap<>();
+        Map<Integer, Integer> soLuongTheoBienThe = new TreeMap<>();
         Map<Integer, ChiTietSanPham> bienTheById = new HashMap<>();
         for (HoaDonChiTiet chiTiet : chiTietList) {
             ChiTietSanPham bienThe = chiTiet.getIdChiTietSp();
@@ -816,26 +953,21 @@ public class HoaDonServiceImpl implements HoaDonService {
             bienTheById.putIfAbsent(bienThe.getId(), bienThe);
         }
 
-        for (Map.Entry<Integer, Integer> entry : soLuongTheoBienThe.entrySet()) {
-            ChiTietSanPham bienThe = bienTheById.get(entry.getKey());
-            int tonKho = bienThe.getSoLuongTonKho() != null ? bienThe.getSoLuongTonKho() : 0;
-            if (tonKho < entry.getValue()) {
-                throw new RuntimeException("Không đủ tồn kho để xác nhận đơn hàng. Sản phẩm \""
-                        + moTaBienThe(bienThe) + "\" cần " + entry.getValue() + " nhưng chỉ còn " + tonKho);
-            }
+        phieuGiamGiaServices.truLuotSuDung(hoaDon.getIdPhieuGiamGia());
+        PhieuGiamGia shippingVoucher = hoaDon.getIdPhieuGiamGiaPhiShip();
+        if (shippingVoucher != null && (hoaDon.getIdPhieuGiamGia() == null
+                || !java.util.Objects.equals(shippingVoucher.getId(), hoaDon.getIdPhieuGiamGia().getId()))) {
+            phieuGiamGiaServices.truLuotSuDung(shippingVoucher);
         }
 
-        phieuGiamGiaServices.truLuotSuDung(hoaDon.getIdPhieuGiamGia());
-
         for (Map.Entry<Integer, Integer> entry : soLuongTheoBienThe.entrySet()) {
             ChiTietSanPham bienThe = bienTheById.get(entry.getKey());
-            int tonKho = bienThe.getSoLuongTonKho() != null ? bienThe.getSoLuongTonKho() : 0;
-            int tonKhoMoi = tonKho - entry.getValue();
-            bienThe.setSoLuongTonKho(tonKhoMoi);
-            int daBan = bienThe.getSoLuongDaBan() != null ? bienThe.getSoLuongDaBan() : 0;
-            bienThe.setSoLuongDaBan(daBan + entry.getValue());
-            chiTietSanPhamRepository.save(bienThe);
-            stockUpdateService.notifyStockUpdate(bienThe.getId(), tonKhoMoi);
+            if (chiTietSanPhamRepository.deductStockIfAvailable(entry.getKey(), entry.getValue()) != 1) {
+                throw new RuntimeException("Không đủ tồn kho để xác nhận đơn hàng. Sản phẩm \""
+                        + moTaBienThe(bienThe) + "\" cần " + entry.getValue());
+            }
+            entityManager.refresh(bienThe);
+            stockUpdateService.notifyStockUpdate(bienThe.getId(), bienThe.getSoLuongTonKho());
         }
     }
 
@@ -859,16 +991,22 @@ public class HoaDonServiceImpl implements HoaDonService {
     private void restoreStockForHoaDon(HoaDon hoaDon) {
         // ... (Giữ nguyên code) ...
         List<HoaDonChiTiet> chiTietList = hoaDonChiTietRepository.findByHoaDonId(hoaDon.getId());
+        Map<Integer, Integer> soLuongTheoBienThe = new TreeMap<>();
+        Map<Integer, ChiTietSanPham> bienTheById = new HashMap<>();
         for (HoaDonChiTiet chiTiet : chiTietList) {
-            ChiTietSanPham chiTietSanPham = chiTiet.getIdChiTietSp();
-            if (chiTietSanPham == null || chiTiet.getSoLuong() == null) continue;
-            int currentStock = chiTietSanPham.getSoLuongTonKho() != null ? chiTietSanPham.getSoLuongTonKho() : 0;
-            int newStock = currentStock + chiTiet.getSoLuong();
-            chiTietSanPham.setSoLuongTonKho(newStock);
-            int daBan = chiTietSanPham.getSoLuongDaBan() != null ? chiTietSanPham.getSoLuongDaBan() : 0;
-            chiTietSanPham.setSoLuongDaBan(Math.max(0, daBan - chiTiet.getSoLuong()));
-            chiTietSanPhamRepository.save(chiTietSanPham);
-            stockUpdateService.notifyStockUpdate(chiTietSanPham.getId(), newStock);
+            ChiTietSanPham bienThe = chiTiet.getIdChiTietSp();
+            if (bienThe == null || chiTiet.getSoLuong() == null) continue;
+            soLuongTheoBienThe.merge(bienThe.getId(), chiTiet.getSoLuong(), Integer::sum);
+            bienTheById.putIfAbsent(bienThe.getId(), bienThe);
+        }
+
+        for (Map.Entry<Integer, Integer> entry : soLuongTheoBienThe.entrySet()) {
+            if (chiTietSanPhamRepository.restoreStock(entry.getKey(), entry.getValue()) != 1) {
+                throw new RuntimeException("Không thể hoàn tồn kho cho biến thể " + entry.getKey());
+            }
+            ChiTietSanPham bienThe = bienTheById.get(entry.getKey());
+            entityManager.refresh(bienThe);
+            stockUpdateService.notifyStockUpdate(bienThe.getId(), bienThe.getSoLuongTonKho());
         }
     }
 
@@ -987,7 +1125,8 @@ public class HoaDonServiceImpl implements HoaDonService {
 
         String actorLabel = byCustomer ? "Khách hàng tự hủy đơn" : "Nhân viên hủy đơn";
         String moTaKho = daTruKho ? " - Đã hoàn lại tồn kho" : " - Đơn chưa xác nhận nên không phải hoàn kho";
-        logStatusChange(hoaDon, idNhanVien, actorLabel + moTaKho, "Lý do: " + lyDo.trim());
+        String refundNote = " - Nếu đã thu tiền, cần đối soát và hoàn đủ số tiền thực thu (bao gồm phí vận chuyển); hệ thống chưa tự động hoàn tiền";
+        logStatusChange(hoaDon, idNhanVien, actorLabel + moTaKho + refundNote, "Lý do: " + lyDo.trim());
 
         sendCancelEmailSafely(hoaDon, lyDo.trim(), byCustomer);
 
@@ -1019,6 +1158,26 @@ public class HoaDonServiceImpl implements HoaDonService {
 
         sendReturnRequestedEmailSafely(hoaDon, lyDo.trim());
 
+        return hoaDonMapper.mapToDto(hoaDon);
+    }
+
+    @Override
+    @Transactional
+    public synchronized HoaDonDTOResponse confirmDeliveryReceived(Integer id, Integer idKhachHangActor) {
+        HoaDon hoaDon = hoaDonRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Hóa đơn không tồn tại hoặc đã bị xóa"));
+        if (idKhachHangActor == null || hoaDon.getIdKhachHang() == null
+                || !hoaDon.getIdKhachHang().getId().equals(idKhachHangActor)) {
+            throw new RuntimeException("Bạn không có quyền xác nhận đơn hàng này");
+        }
+        if (hoaDon.getTrangThai() == null || hoaDon.getTrangThai() != HoaDonStatus.DANG_VAN_CHUYEN) {
+            throw new RuntimeException("Chỉ có thể xác nhận đã nhận hàng khi đơn đang vận chuyển");
+        }
+
+        hoaDon.setTrangThai(HoaDonStatus.DA_HOAN_THANH);
+        hoaDon.setUpdatedAt(new java.sql.Timestamp(System.currentTimeMillis()));
+        hoaDonRepository.save(hoaDon);
+        logStatusChange(hoaDon, null, "Khách hàng xác nhận đã nhận hàng");
         return hoaDonMapper.mapToDto(hoaDon);
     }
 

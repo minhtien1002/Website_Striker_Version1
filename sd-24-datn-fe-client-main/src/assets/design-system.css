@@ -1,0 +1,117 @@
+:root {
+  --striker-ink: #1c1917;
+  --striker-paper: #f7f5f2;
+  --striker-surface: #ffffff;
+  --striker-muted: #f5f5f4;
+  --striker-line: #e7e5e4;
+  --striker-accent: #a8372a;
+  --striker-accent-dark: #872b22;
+  --motion-ui: 180ms;
+  --motion-enter: cubic-bezier(.2, .7, .2, 1);
+  --striker-font-ui: 'Be Vietnam Pro', sans-serif;
+  --striker-font-display: 'Playfair Display', Georgia, serif;
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+  background: var(--striker-paper);
+}
+
+body {
+  background: var(--striker-paper);
+  color: var(--striker-ink);
+  font-family: var(--striker-font-ui);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--striker-font-ui);
+}
+
+::selection {
+  color: #fff;
+  background: var(--striker-accent);
+}
+
+:focus-visible {
+  outline-color: var(--striker-accent);
+}
+
+.cx-panel,
+.cx-btn,
+.cx-input,
+.cx-select,
+.cx-textarea,
+.cx-thumb {
+  border-radius: 8px;
+}
+
+.cx-panel {
+  box-shadow: 0 2px 10px rgb(28 25 23 / 5%);
+}
+
+/* Shared short transitions for customer pages. Only opacity/transform animate
+   on overlays, keeping modal open/close off the layout/reflow path. */
+.store-modal-enter-active,
+.store-modal-leave-active,
+.store-popover-enter-active,
+.store-popover-leave-active,
+.store-panel-enter-active,
+.store-panel-leave-active,
+.store-page-enter-active,
+.store-page-leave-active {
+  transition: opacity var(--motion-ui) var(--motion-enter), transform var(--motion-ui) var(--motion-enter);
+  will-change: opacity, transform;
+}
+
+.store-modal-enter-active > *,
+.store-modal-leave-active > * {
+  transition: opacity var(--motion-ui) var(--motion-enter), transform var(--motion-ui) var(--motion-enter);
+  will-change: opacity, transform;
+}
+
+.store-modal-enter-from,
+.store-modal-leave-to,
+.store-popover-enter-from,
+.store-popover-leave-to,
+.store-panel-enter-from,
+.store-panel-leave-to,
+.store-page-enter-from,
+.store-page-leave-to { opacity: 0; }
+
+.store-modal-enter-from > *,
+.store-modal-leave-to > * {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0) scale(.99);
+}
+
+.store-popover-enter-from,
+.store-popover-leave-to { transform: translate3d(0, -5px, 0) scale(.99); }
+.store-panel-enter-from,
+.store-panel-leave-to { transform: translate3d(0, -6px, 0); }
+.store-page-enter-active { transition-duration: 150ms; }
+.store-page-leave-active { transition-duration: 90ms; }
+
+.store-list-enter-active,
+.store-list-leave-active { transition: opacity 150ms var(--motion-enter), transform 150ms var(--motion-enter); }
+.store-list-move { transition: transform 200ms var(--motion-enter); will-change: transform; }
+.store-list-enter-from { opacity: 0; transform: translate3d(0, 7px, 0); }
+.store-list-leave-to { opacity: 0; transform: translate3d(0, -4px, 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+
+  /* Keep the explicit benefit ribbon motion subtle, but truly continuous. */
+  .st-ticker__track {
+    animation-duration: 48s !important;
+    animation-iteration-count: infinite !important;
+  }
+}

@@ -1,18 +1,11 @@
 <template>
-  <div class="group relative bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-500 transform hover:-translate-y-2">
-    <!-- Product Image Container -->
-    <div class="relative aspect-square overflow-hidden bg-gradient-to-br from-gray-50 to-gray-100">
-      <!-- Multiple Images for Hover Effect -->
+  <div class="fg-home-product-card group relative bg-white rounded-2xl overflow-hidden shadow-sm transition-[transform,box-shadow] duration-300 ease-out">
+    <!-- Product image and hover actions -->
+    <div class="fg-home-product-card__media relative aspect-square overflow-hidden bg-gradient-to-br from-gray-50 to-gray-100">
       <img
         :src="item.imageUrl"
         :alt="item.title"
-        class="w-full h-full object-cover transition-opacity duration-500 group-hover:opacity-0"
-        @error="handleImageError"
-      />
-      <img
-        :src="getHoverImage(item.imageUrl)"
-        :alt="item.title"
-        class="absolute inset-0 w-full h-full object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+        class="fg-home-product-card__image w-full h-full object-cover"
         @error="handleImageError"
       />
       
@@ -40,7 +33,7 @@
       </div>
 
       <!-- Quick Actions -->
-      <div class="absolute top-3 right-3 flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+      <div class="absolute top-3 right-3 flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
         <!-- Favorite Button -->
         <button
           @click.stop="toggleFavorite"
@@ -72,11 +65,11 @@
       </div>
 
       <!-- Action Buttons (appears on hover) -->
-      <div class="absolute bottom-4 left-4 right-4 opacity-0 group-hover:opacity-100 transition-all duration-300 transform translate-y-4 group-hover:translate-y-0">
+      <div class="absolute bottom-4 left-4 right-4 opacity-0 group-hover:opacity-100 transition-[opacity,transform] duration-200 transform translate-y-2 group-hover:translate-y-0">
         <div v-if="item.productStatus === 'Hết hàng'" class="w-full">
           <button
             disabled
-            class="w-full py-3 px-4 rounded-full font-semibold text-sm bg-gray-300 text-gray-500 cursor-not-allowed transition-all duration-300"
+            class="w-full py-3 px-4 rounded-full font-semibold text-sm bg-gray-300 text-gray-500 cursor-not-allowed"
           >
             Hết hàng
           </button>
@@ -85,7 +78,7 @@
           <!-- Add to Cart Button with Icon -->
           <button
             @click.stop="handleAddToCart"
-            class="flex-1 py-3 px-4 rounded-full font-semibold text-sm bg-white text-black hover:bg-gray-100 shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center border border-gray-200"
+            class="flex-1 py-3 px-4 rounded-full font-semibold text-sm bg-white text-black hover:bg-gray-100 shadow-lg hover:shadow-xl transition-colors duration-150 flex items-center justify-center border border-gray-200"
             title="Thêm vào giỏ hàng"
           >
             <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -96,7 +89,7 @@
           <!-- Buy Now Button -->
           <button
             @click.stop="handleBuyNow"
-            class="flex-1 py-3 px-4 rounded-full font-semibold text-sm bg-black text-white hover:bg-gray-800 shadow-lg hover:shadow-xl transition-all duration-300"
+            class="flex-1 py-3 px-4 rounded-full font-semibold text-sm bg-black text-white hover:bg-gray-800 shadow-lg hover:shadow-xl transition-colors duration-150"
           >
             Mua ngay
           </button>
@@ -105,7 +98,7 @@
     </div>
 
     <!-- Product Info -->
-    <div class="p-5">
+    <div class="fg-home-product-card__body p-5">
       <!-- Brand -->
       <p class="text-xs font-semibold text-blue-600 uppercase tracking-wider mb-1">
         {{ getBrand(item.title) }}
@@ -125,8 +118,8 @@
       <!-- Price -->
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
-          <span class="text-xl font-bold text-gray-900">{{ formatPrice(item.price) }}</span>
-          <span v-if="item.originalPrice" class="text-sm text-gray-500 line-through">
+          <span :class="['fg-home-product-card__price text-xl font-bold', { 'is-discounted': item.hasDiscount && item.originalPrice > item.price }]">{{ formatPrice(item.price) }}</span>
+          <span v-if="item.hasDiscount && item.originalPrice > item.price" class="fg-home-product-card__was text-sm text-gray-500 line-through">
             {{ formatPrice(item.originalPrice) }}
           </span>
         </div>
@@ -146,17 +139,22 @@
       </div>
 
       <!-- Color Options (if available) -->
-      <div v-if="item.colors && item.colors.length > 0" class="mt-4">
-        <!-- Màu sắc hiển thị bằng tên (không còn mã màu hex) -->
-        <p class="text-xs text-gray-600">
-          Màu: {{ item.colors.slice(0, 4).join(', ') }}<span v-if="item.colors.length > 4"> +{{ item.colors.length - 4 }}</span>
-        </p>
+      <div v-if="item.colors && item.colors.length > 0" class="fg-card-colors" aria-label="Màu có sẵn">
+        <span
+          v-for="color in item.colors.slice(0, 5)"
+          :key="color"
+          class="fg-card-color"
+          :style="{ '--swatch-display': getColorSwatch(color) }"
+          :title="color"
+          :aria-label="color"
+        ></span>
+        <span v-if="item.colors.length > 5" class="fg-card-colors__more">+{{ item.colors.length - 5 }}</span>
       </div>
     </div>
 
     <!-- Hover Overlay for Better UX -->
     <div 
-      class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-5 transition-all duration-300 pointer-events-none"
+      class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-5 transition-opacity duration-150 pointer-events-none"
     ></div>
   </div>
 </template>
@@ -205,12 +203,10 @@ const getCategory = (product) => {
   return 'Áo thể thao'
 }
 
-const getHoverImage = (originalImage) => {
-  // Try to get alternative image by changing alt1 to alt2
-  if (originalImage.includes('alt1')) {
-    return originalImage.replace('alt1', 'alt2')
-  }
-  return originalImage
+const getColorSwatch = (color) => {
+  const detail = (props.item.colorDetails || []).find((item) => item.name === color)
+  const hex = String(detail?.hex || '').trim()
+  return /^#[\da-f]{6}$/i.test(hex) ? hex : '#b8b8b5'
 }
 
 const handleImageError = (event) => {
@@ -240,32 +236,6 @@ const goToProduct = () => {
   router.push(`/product/${props.item.id}`)
 }
 
-const getColorName = (color) => {
-  const colorNames = {
-    '#000000': 'Đen',
-    '#FFFFFF': 'Trắng', 
-    '#FF0000': 'Đỏ',
-    '#0066CC': 'Xanh dương',
-    '#FFD700': 'Vàng',
-    '#32CD32': 'Xanh lá',
-    '#FF69B4': 'Hồng',
-    '#800080': 'Tím',
-    '#FFA500': 'Cam',
-    '#8B4513': 'Nâu',
-    '#708090': 'Xám',
-    '#DC143C': 'Đỏ đậm',
-    '#000080': 'Xanh navy',
-    '#FF1493': 'Hồng đậm',
-    '#00CED1': 'Xanh ngọc',
-    '#228B22': 'Xanh lá đậm',
-    '#FF4500': 'Đỏ cam',
-    '#4B0082': 'Tím đậm',
-    '#CD853F': 'Nâu cát',
-    '#20B2AA': 'Xanh lam',
-    '#B22222': 'Đỏ gạch'
-  }
-  return colorNames[color] || 'Màu khác'
-}
 </script>
 
 <style scoped>

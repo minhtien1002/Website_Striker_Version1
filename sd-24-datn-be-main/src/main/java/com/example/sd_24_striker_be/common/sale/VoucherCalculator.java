@@ -5,6 +5,8 @@ import com.example.sd_24_striker_be.modal.sale.PhieuGiamGia;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 
 /**
  * Tính số tiền giảm của phiếu giảm giá ở SERVER - dùng chung cho API kiểm tra voucher và
@@ -29,9 +31,18 @@ public final class VoucherCalculator {
         return voucher.getHoaDonToiThieu() != null ? BigDecimal.valueOf(voucher.getHoaDonToiThieu()) : BigDecimal.ZERO;
     }
 
+    /** End-of-day instant at the last microsecond supported by the SQL Server column. */
+    public static Instant endOfDay(LocalDate date, ZoneId zone) {
+        return date.plusDays(1).atStartOfDay(zone).toInstant().minusNanos(1_000);
+    }
+
     /** Lý do voucher không dùng được cho đơn này, hoặc null nếu hợp lệ. */
     public static String validate(PhieuGiamGia voucher, BigDecimal orderAmount) {
-        if (Boolean.FALSE.equals(voucher.getTrangThai())) {
+        return validate(voucher, orderAmount, Instant.now());
+    }
+
+    static String validate(PhieuGiamGia voucher, BigDecimal orderAmount, Instant now) {
+        if (!Boolean.TRUE.equals(voucher.getTrangThai())) {
             return "Phiếu giảm giá không còn hoạt động";
         }
         if (voucher.getSoLuongDung() != null && voucher.getSoLuongDung() <= 0) {
@@ -40,7 +51,6 @@ public final class VoucherCalculator {
         if (Boolean.TRUE.equals(voucher.getDeleted())) {
             return "Phiếu giảm giá không còn hoạt động";
         }
-        Instant now = Instant.now();
         if (voucher.getNgayBatDau() != null && now.isBefore(voucher.getNgayBatDau())) {
             return "Phiếu giảm giá chưa đến thời gian áp dụng";
         }

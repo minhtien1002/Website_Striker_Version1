@@ -1,15 +1,15 @@
 <template>
-  <div class="st-page">
+  <div class="st-page fg-profile-page">
     <!-- Header -->
     <header class="st-head">
       <span class="st-head__jersey" aria-hidden="true">07</span>
       <div class="st-container st-head__inner">
         <div class="st-eyebrow">
           <span class="st-eyebrow__bar"></span>
-          <span>Tài khoản STRIKER</span>
+        <span>Tài khoản STRIKER</span>
         </div>
-        <h1 class="st-display">THÔNG TIN TÀI KHOẢN</h1>
-        <p class="st-lead">Quản lý thông tin cá nhân và địa chỉ giao hàng của bạn một cách dễ dàng và an toàn.</p>
+        <h1 class="st-display">{{ activeTab === 'addresses' ? 'Địa chỉ giao hàng' : 'Thông tin cá nhân' }}</h1>
+        <p class="st-lead">{{ activeTab === 'addresses' ? 'Quản lý, thêm hoặc cập nhật địa chỉ nhận hàng của bạn.' : 'Quản lý thông tin cá nhân và địa chỉ giao hàng của bạn một cách dễ dàng và an toàn.' }}</p>
       </div>
     </header>
 
@@ -41,7 +41,7 @@
       <!-- Tab Navigation -->
       <div v-else-if="customerAPI.isAuthenticated()" class="st-tabbar">
         <button
-          @click="activeTab = 'personal'"
+          @click="selectAccountTab('personal')"
           :class="['st-tab', { 'is-active': activeTab === 'personal' }]"
         >
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -50,7 +50,7 @@
           Thông tin cá nhân
         </button>
         <button
-          @click="activeTab = 'addresses'"
+          @click="selectAccountTab('addresses')"
           :class="['st-tab', { 'is-active': activeTab === 'addresses' }]"
         >
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -64,84 +64,6 @@
       <!-- Personal Information Tab -->
       <div v-if="activeTab === 'personal' && customerAPI.isAuthenticated()" class="st-panel">
         <form @submit.prevent="updatePersonalInfo" class="st-form-stack">
-          <!-- Avatar Section -->
-          <div class="st-avatar-block">
-            <div class="st-avatar-block__row">
-              <div class="st-avatar-wrap">
-                <div class="st-avatar-ring">
-                  <img :src="currentAvatarUrl" alt="Avatar" class="st-avatar-img">
-                </div>
-                <button type="button" @click="showAvatarSelector = true" class="st-avatar-edit">
-                  <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path>
-                  </svg>
-                </button>
-              </div>
-              <div class="st-avatar-block__info">
-                <h3 class="st-block__title">Ảnh đại diện</h3>
-                <p class="st-block__desc">Chọn một avatar phù hợp để cá nhân hóa tài khoản của bạn</p>
-                <div class="st-tags">
-                  <span class="st-tag">DiceBear</span>
-                  <span class="st-tag st-tag--cobalt">SVG</span>
-                  <span class="st-tag st-tag--done">Đa dạng</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Avatar Selector Modal -->
-          <div v-if="showAvatarSelector" class="st-modal-overlay" @click.self="showAvatarSelector = false">
-            <div class="st-modal st-modal--wide">
-              <div class="st-modal__head">
-                <div>
-                  <h3 class="st-modal__title">Chọn Avatar</h3>
-                  <p class="st-modal__sub">Chọn một avatar phù hợp với phong cách của bạn</p>
-                </div>
-                <button @click="showAvatarSelector = false" class="st-modal__close">
-                  <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                  </svg>
-                </button>
-              </div>
-
-              <!-- Avatar Styles -->
-              <div class="st-modal__section">
-                <h4 class="st-block__title">Chọn phong cách</h4>
-                <div class="st-style-grid">
-                  <button
-                    v-for="style in avatarStyles"
-                    :key="style.name"
-                    @click="selectedStyle = style.name"
-                    :class="['st-style-card', { 'is-active': selectedStyle === style.name }]"
-                  >
-                    <img :src="getAvatarUrl(style.name, 'preview')" :alt="style.label">
-                    <p>{{ style.label }}</p>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Avatar Grid -->
-              <div class="st-modal__section">
-                <h4 class="st-block__title">Chọn avatar</h4>
-                <div class="st-avatar-grid">
-                  <button
-                    v-for="seed in avatarSeeds"
-                    :key="seed"
-                    @click="selectAvatar(selectedStyle, seed)"
-                    :class="['st-avatar-option', { 'is-active': personalInfo.avatar === getAvatarUrl(selectedStyle, seed) }]"
-                  >
-                    <img :src="getAvatarUrl(selectedStyle, seed)" :alt="seed">
-                  </button>
-                </div>
-              </div>
-
-              <div class="st-modal__actions">
-                <button @click="showAvatarSelector = false" class="st-btn">Hủy bỏ</button>
-                <button @click="confirmAvatarSelection" class="st-btn st-btn--primary">Xác nhận</button>
-              </div>
-            </div>
-          </div>
-
           <!-- Personal Info Form -->
           <div class="st-form-stack">
             <div class="st-block">
@@ -151,77 +73,49 @@
                 </svg>
                 Thông tin cơ bản
               </h4>
-              <div class="st-form__grid">
-                <div class="st-form__col">
-                  <div class="st-form__field">
-                    <label class="st-label">Họ và tên *</label>
-                    <input v-model="personalInfo.fullName" type="text" required class="st-input" placeholder="Nhập họ và tên đầy đủ">
-                  </div>
-                  <div class="st-form__field">
-                    <label class="st-label">Email *</label>
-                    <input v-model="personalInfo.email" type="email" required class="st-input" placeholder="example@email.com">
-                  </div>
-                  <div class="st-form__field">
-                    <label class="st-label">Số điện thoại *</label>
-                    <input v-model="personalInfo.phoneNumber" type="tel" required pattern="[0-9]{10,11}" class="st-input" placeholder="0901234567">
-                  </div>
+              <div class="st-form__grid fg-profile-fields">
+                <div class="st-form__field">
+                  <label class="st-label">Số điện thoại *</label>
+                  <input v-model.trim="personalInfo.phoneNumber" type="tel" inputmode="numeric" autocomplete="tel" maxlength="10" required pattern="0[0-9]{9}" class="st-input" placeholder="0901234567">
                 </div>
-
-                <div class="st-form__col">
-                  <div class="st-form__field">
-                    <label class="st-label">Ngày sinh</label>
-                    <input v-model="personalInfo.birthDate" type="date" class="st-input">
-                  </div>
-                  <div class="st-form__field">
-                    <label class="st-label">Giới tính</label>
-                    <select v-model="personalInfo.gender" class="st-select">
-                      <option value="">Chọn giới tính</option>
-                      <option value="male">Nam</option>
-                      <option value="female">Nữ</option>
-                      <option value="other">Khác</option>
-                    </select>
-                  </div>
-                  <div class="st-form__field">
-                    <label class="st-label">Số CCCD/CMND</label>
-                    <input v-model="personalInfo.cccd" type="text" maxlength="12" pattern="[0-9]*" @input="validateCCCD" class="st-input" placeholder="Nhập số CCCD/CMND">
-                    <p class="st-form__hint">Nhập 9-12 số của CCCD hoặc CMND</p>
-                  </div>
+                <div class="st-form__field">
+                  <label class="st-label">Họ và tên *</label>
+                  <input v-model="personalInfo.fullName" type="text" required class="st-input" placeholder="Nhập họ và tên đầy đủ">
+                </div>
+                <div class="st-form__field fg-profile-field--wide">
+                  <label class="st-label">Email *</label>
+                  <input v-model="personalInfo.email" type="email" required class="st-input" placeholder="example@email.com">
+                </div>
+                <div class="st-form__field">
+                  <label class="st-label">Ngày sinh</label>
+                  <input v-model="personalInfo.birthDate" type="date" class="st-input">
+                </div>
+                <div class="st-form__field">
+                  <label class="st-label">Giới tính</label>
+                  <select v-model="personalInfo.gender" class="st-select">
+                    <option value="">Chọn giới tính</option>
+                    <option value="male">Nam</option>
+                    <option value="female">Nữ</option>
+                    <option value="other">Khác</option>
+                  </select>
+                </div>
+                <div class="st-form__field fg-profile-field--wide">
+                  <label class="st-label">Số CCCD/CMND</label>
+                  <input v-model="personalInfo.cccd" type="text" maxlength="12" pattern="[0-9]*" @input="validateCCCD" class="st-input" placeholder="Nhập số CCCD/CMND">
+                  <p class="st-form__hint">Nhập 9-12 số của CCCD hoặc CMND</p>
                 </div>
               </div>
             </div>
 
-            <!-- Trạng thái tài khoản -->
-            <div class="st-block st-block--status">
-              <h4 class="st-block__title">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                </svg>
-                Trạng thái tài khoản
-              </h4>
-              <div class="st-status-row">
-                <div class="st-status-row__left">
-                  <div class="st-status-icon">
-                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-                    </svg>
-                  </div>
-                  <div>
-                    <h5 class="st-status-row__title">Tài khoản đã xác thực</h5>
-                    <p class="st-status-row__desc">Tài khoản của bạn đã được xác minh và hoạt động bình thường</p>
-                  </div>
-                </div>
-                <span class="st-badge st-badge--done">Hoạt động</span>
-              </div>
-            </div>
           </div>
 
           <!-- Submit Button -->
           <div class="st-form__actions">
-            <button type="button" class="st-btn">
+            <button type="button" class="st-btn" :disabled="loading" @click="loadCustomerProfile">
               <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
               </svg>
-              Khôi phục
+              Tải lại dữ liệu đã lưu
             </button>
             <button type="submit" :disabled="loading" class="st-btn st-btn--primary">
               <span v-if="loading">Đang cập nhật...</span>
@@ -238,7 +132,7 @@
             <h3 class="st-panel__title">Sổ địa chỉ</h3>
             <p class="st-panel__sub">Quản lý địa chỉ giao hàng của bạn</p>
           </div>
-          <button @click="showAddAddressModal = true" class="st-btn st-btn--primary">
+          <button @click="openAddAddressModal" class="st-btn st-btn--primary">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
             </svg>
@@ -287,7 +181,7 @@
                   <div class="st-address-card__actions">
                     <button @click="editAddress(address)" class="st-chip st-chip--cobalt">Sửa</button>
                     <button v-if="!address.isDefault" @click="setDefaultAddress(address.id)" class="st-chip st-chip--done">Đặt mặc định</button>
-                    <button v-if="!address.isDefault" @click="deleteAddress(address.id)" class="st-chip st-chip--danger">Xóa</button>
+                    <button v-if="addresses.length > 1" @click="deleteAddress(address.id)" class="st-chip st-chip--danger">Xóa</button>
                   </div>
                 </div>
               </div>
@@ -327,11 +221,12 @@
           </svg>
           <h3 class="st-empty__title">Chưa có địa chỉ nào</h3>
           <p class="st-empty__hint">Thêm địa chỉ để việc đặt hàng trở nên thuận tiện hơn</p>
-          <button @click="showAddAddressModal = true" class="st-btn st-btn--primary">Thêm địa chỉ đầu tiên</button>
+          <button @click="openAddAddressModal" class="st-btn st-btn--primary">Thêm địa chỉ đầu tiên</button>
         </div>
       </div>
 
       <!-- Add/Edit Address Modal -->
+      <Transition name="store-modal">
       <div v-if="showAddAddressModal || editingAddress" class="st-modal-overlay" @click.self="closeAddressModal">
         <div class="st-modal">
           <div class="st-modal__head">
@@ -361,7 +256,7 @@
                 </div>
                 <div class="st-form__field">
                   <label class="st-label">Số điện thoại *</label>
-                  <input v-model="addressForm.soDienThoai" type="tel" required pattern="[0-9]{10,11}" class="st-input" placeholder="Nhập số điện thoại (10-11 số)">
+                  <input v-model="addressForm.soDienThoai" type="tel" required pattern="0[0-9]{9}" maxlength="10" class="st-input" placeholder="Nhập số điện thoại (10 số)">
                 </div>
               </div>
             </div>
@@ -425,6 +320,7 @@
           </form>
         </div>
       </div>
+      </Transition>
     </div>
   </div>
 
@@ -440,15 +336,25 @@
 
 <script setup>
 import { ref, reactive, onMounted, computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { customerAPI } from '@/api/customerAPI'
 import NotificationToast from '@/components/NotificationToast.vue'
-import { useAvatar } from '@/composables/useAvatar.js'
 import { useConfirm } from '@/composables/useConfirm.js'
+import { useModalBehavior } from '@/composables/useModalBehavior.js'
 import axios from 'axios' // BỔ SUNG: Dùng để gọi API Tỉnh/Phường
 
 const { confirm: hoiXacNhan } = useConfirm()
 
-const activeTab = ref('personal')
+const route = useRoute()
+const router = useRouter()
+const activeTab = computed(() => route.query.tab === 'address' ? 'addresses' : 'personal')
+const selectAccountTab = (tab) => {
+  const isAddress = tab === 'addresses'
+  router.replace({
+    name: 'account-profile',
+    query: { tab: isAddress ? 'address' : 'profile' }
+  })
+}
 const showAddAddressModal = ref(false)
 const editingAddress = ref(null)
 const currentAddressIndex = ref(0)
@@ -471,20 +377,6 @@ const showNotification = (message, type = 'success') => {
   }, 3000)
 }
 
-// Avatar Selection using composable
-const {
-  getAvatarUrl,
-  getCurrentAvatarUrl,
-  saveAvatar,
-  avatarUrl,
-  avatarStyles,
-  avatarSeeds
-} = useAvatar()
-
-const showAvatarSelector = ref(false)
-const selectedStyle = ref('avataaars')
-const selectedAvatar = ref('')
-
 // Personal Information
 const personalInfo = reactive({
   fullName: '',
@@ -492,7 +384,6 @@ const personalInfo = reactive({
   phoneNumber: '',
   birthDate: '',
   gender: '',
-  avatar: '',
   cccd: '',
   customerCode: ''
 })
@@ -525,29 +416,11 @@ const isDefaultChecked = computed({
   }
 })
 
-// Computed property for current avatar URL
-const currentAvatarUrl = computed(() => {
-  return personalInfo.avatar || avatarUrl.value || getAvatarUrl('avataaars', 'default')
-})
-
-const selectAvatar = (style, seed) => {
-  selectedAvatar.value = getAvatarUrl(style, seed)
-}
-
-const confirmAvatarSelection = () => {
-  if (selectedAvatar.value) {
-    personalInfo.avatar = selectedAvatar.value
-    saveAvatar(selectedAvatar.value)
-    toastMessage.value = 'Avatar đã được cập nhật thành công!'
-    toastType.value = 'success'
-    showToast.value = true
-  }
-  showAvatarSelector.value = false
-}
-
 const closeToast = () => {
   showToast.value = false
 }
+
+const getCustomerRequestError = (err) => err.response?.data?.message || err.message || 'Vui lòng thử lại sau'
 
 // Load customer profile data
 const loadCustomerProfile = async () => {
@@ -561,15 +434,14 @@ const loadCustomerProfile = async () => {
       personalInfo.email = profile.email || ''
       personalInfo.phoneNumber = profile.soDienThoai || ''
       personalInfo.birthDate = profile.ngaySinh || ''
-      personalInfo.gender = profile.gioiTinh === 1 ? 'male' : profile.gioiTinh === 0 ? 'female' : ''
+      personalInfo.gender = profile.gioiTinh === 1 ? 'male' : profile.gioiTinh === 0 ? 'female' : profile.gioiTinh === 2 ? 'other' : ''
       personalInfo.cccd = profile.cccd || ''
       personalInfo.customerCode = profile.ma || ''
-      personalInfo.avatar = getCurrentAvatarUrl()
     } else {
       error.value = response.message || 'Không thể tải thông tin khách hàng'
     }
   } catch (err) {
-    error.value = 'Không thể tải thông tin khách hàng: ' + err.message
+    error.value = 'Không thể tải thông tin khách hàng: ' + getCustomerRequestError(err)
     console.error('Error loading customer profile:', err)
   } finally {
     loading.value = false
@@ -604,7 +476,7 @@ const loadCustomerAddresses = async () => {
       error.value = response.message || 'Không thể tải danh sách địa chỉ'
     }
   } catch (err) {
-    error.value = 'Không thể tải danh sách địa chỉ: ' + err.message
+    error.value = 'Không thể tải danh sách địa chỉ: ' + getCustomerRequestError(err)
     console.error('Error loading addresses:', err)
   }
 }
@@ -684,16 +556,43 @@ const updatePersonalInfo = async () => {
   try {
     loading.value = true
 
+    if (!personalInfo.fullName.trim()) {
+      showNotification('Vui lòng nhập họ và tên', 'error')
+      return
+    }
+    if (!/^0\d{9}$/.test(personalInfo.phoneNumber.trim())) {
+      showNotification('Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0', 'error')
+      return
+    }
     if (personalInfo.cccd && (personalInfo.cccd.length < 9 || personalInfo.cccd.length > 12)) {
       showNotification('Số CCCD/CMND phải có từ 9-12 chữ số', 'error')
       return
     }
 
-    console.log('Updating personal info:', personalInfo)
+    const response = await customerAPI.updateProfile({
+      ten: personalInfo.fullName.trim(),
+      email: personalInfo.email.trim(),
+      soDienThoai: personalInfo.phoneNumber.trim(),
+      ngaySinh: personalInfo.birthDate || null,
+      gioiTinh: personalInfo.gender === 'male' ? 1 : personalInfo.gender === 'female' ? 0 : personalInfo.gender === 'other' ? 2 : null,
+      cccd: personalInfo.cccd.trim() || null
+    })
+    if (!response?.success || !response.data) {
+      throw new Error(response?.message || 'Máy chủ chưa xác nhận lưu thông tin.')
+    }
+
+    const savedProfile = response.data
+    personalInfo.fullName = savedProfile.ten || ''
+    personalInfo.email = savedProfile.email || ''
+    personalInfo.phoneNumber = savedProfile.soDienThoai || ''
+    personalInfo.birthDate = savedProfile.ngaySinh || ''
+    personalInfo.gender = savedProfile.gioiTinh === 1 ? 'male' : savedProfile.gioiTinh === 0 ? 'female' : savedProfile.gioiTinh === 2 ? 'other' : ''
+    personalInfo.cccd = savedProfile.cccd || ''
+    window.dispatchEvent(new CustomEvent('customerProfileUpdated', { detail: savedProfile }))
     showNotification('Thông tin cá nhân đã được cập nhật thành công!', 'success')
   } catch (err) {
-    showNotification('Không thể cập nhật thông tin: ' + err.message, 'error')
-    console.error('Error updating profile:', err)
+    const message = err.response?.data?.message || err.message || 'Vui lòng thử lại sau.'
+    showNotification('Không thể cập nhật thông tin: ' + message, 'error')
   } finally {
     loading.value = false
   }
@@ -730,10 +629,35 @@ const closeAddressModal = () => {
   wards.value = []; // Reset danh sách phường
 }
 
+useModalBehavior(computed(() => showAddAddressModal.value || Boolean(editingAddress.value)), closeAddressModal)
+
+const openAddAddressModal = () => {
+  editingAddress.value = null
+  Object.assign(addressForm, {
+    tenNguoiNhan: personalInfo.fullName || '',
+    soDienThoai: personalInfo.phoneNumber || '',
+    thanhPho: '',
+    phuong: '',
+    diaChiCuThe: '',
+    // Luôn có một địa chỉ mặc định ngay từ lần thêm đầu tiên.
+    macDinh: addresses.value.length === 0
+  })
+  wards.value = []
+  showAddAddressModal.value = true
+}
+
 const saveAddress = async () => {
   // Validate cơ bản
   if (!addressForm.thanhPho || !addressForm.phuong) {
     showNotification('Vui lòng chọn đầy đủ Tỉnh/Thành phố và Phường/Xã', 'error');
+    return;
+  }
+  if (!/^0\d{9}$/.test(addressForm.soDienThoai.trim())) {
+    showNotification('Số điện thoại người nhận phải gồm đúng 10 chữ số và bắt đầu bằng 0', 'error');
+    return;
+  }
+  if (!addressForm.diaChiCuThe.trim() || addressForm.diaChiCuThe.trim().length < 5) {
+    showNotification('Địa chỉ cụ thể cần có ít nhất 5 ký tự', 'error');
     return;
   }
 
@@ -755,7 +679,8 @@ const saveAddress = async () => {
       soDienThoai: addressForm.soDienThoai,
       thanhPho: addressForm.thanhPho,
       phuong: addressForm.phuong,
-      quan: 'null', // Truyền rỗng vì đã bỏ cấp Quận/Huyện
+      // Schema hiện tại của dia_chi_khach_hang đặt quan NOT NULL dù UI dùng địa chỉ 2 cấp.
+      quan: '',
       diaChiCuThe: addressForm.diaChiCuThe,
       macDinh: addressForm.macDinh
     }
@@ -780,8 +705,9 @@ const saveAddress = async () => {
       }
     }
   } catch (err) {
-    error.value = 'Không thể lưu địa chỉ: ' + err.message
-    showNotification('Có lỗi xảy ra khi lưu địa chỉ: ' + err.message, 'error')
+    const message = err.response?.data?.message || err.response?.data || err.message
+    error.value = 'Không thể lưu địa chỉ: ' + message
+    showNotification('Có lỗi xảy ra khi lưu địa chỉ: ' + message, 'error')
     console.error('Error saving address:', err)
   } finally {
     loading.value = false
@@ -829,17 +755,17 @@ const deleteAddress = async (addressId) => {
 </script>
 
 <style scoped>
-/* Font Nunito đã được tải chung ở index.html, không cần @import font riêng ở đây nữa. */
+/* Phông chữ giao diện được nạp dùng chung từ index.html. */
 
 .st-page {
-  --ink: #10141a;
-  --strike: #ff3b18;
-  --cobalt: #1b3bff;
+  --ink: #1c1917;
+  --strike: #a8372a;
+  --cobalt: #a8372a;
   --chalk: #ffffff;
-  --mist: #eef1f5;
-  --line: #dde3ea;
-  --steel: #8c98a8;
-  --slate: #4a5563;
+  --mist: #f5f5f4;
+  --line: #e7e5e4;
+  --steel: #78716c;
+  --slate: #57534e;
   --done: #0f7a3d;
   min-height: 100vh;
   background: var(--mist);
@@ -866,7 +792,7 @@ const deleteAddress = async (addressId) => {
   top: 50%;
   right: 3rem;
   transform: translateY(-50%);
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: clamp(7rem, 16vw, 13rem);
   line-height: 0.8;
@@ -883,7 +809,7 @@ const deleteAddress = async (addressId) => {
   align-items: center;
   gap: 0.75rem;
   margin-bottom: 0.8rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.85rem;
   letter-spacing: 0.22em;
@@ -894,16 +820,16 @@ const deleteAddress = async (addressId) => {
 .st-eyebrow__bar { width: 2.5rem; height: 3px; background: var(--strike); }
 
 .st-display {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
-  font-weight: 800;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 600;
   font-size: clamp(2.25rem, 5vw, 3.5rem);
-  line-height: 0.95;
+  line-height: 1.05;
   text-transform: uppercase;
   color: var(--chalk);
   margin: 0 0 0.6rem;
 }
 
-.st-lead { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 1rem; color: var(--steel); margin: 0; max-width: 34rem; }
+.st-lead { font-family: 'Be Vietnam Pro', sans-serif; font-size: 1rem; color: var(--steel); margin: 0; max-width: 34rem; }
 
 /* ===== Body ===== */
 .st-body { padding: 2.5rem 1.25rem 4rem; display: flex; flex-direction: column; gap: 1.5rem; }
@@ -913,10 +839,10 @@ const deleteAddress = async (addressId) => {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  background: #fff1ee;
+  background: #f8efec;
   border-left: 4px solid var(--strike);
   padding: 0.9rem 1.1rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.92rem;
   color: #9a2410;
 }
@@ -929,7 +855,7 @@ const deleteAddress = async (addressId) => {
   align-items: center;
   gap: 1rem;
   padding: 3.5rem 1rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   color: var(--slate);
 }
 .st-spinner {
@@ -950,7 +876,7 @@ const deleteAddress = async (addressId) => {
   justify-content: center;
   gap: 0.6rem;
   padding: 1.1rem 1.5rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.95rem;
   letter-spacing: 0.04em;
@@ -968,8 +894,8 @@ const deleteAddress = async (addressId) => {
 /* Panel */
 .st-panel { background: var(--chalk); border: 1px solid var(--line); padding: 2rem 1.75rem; }
 .st-panel__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.75rem; }
-.st-panel__title { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.5rem; text-transform: uppercase; color: var(--ink); margin: 0 0 0.2rem; }
-.st-panel__sub { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; color: var(--slate); margin: 0; font-size: 0.9rem; }
+.st-panel__title { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.5rem; text-transform: uppercase; color: var(--ink); margin: 0 0 0.2rem; }
+.st-panel__sub { font-family: 'Be Vietnam Pro', sans-serif; color: var(--slate); margin: 0; font-size: 0.9rem; }
 
 .st-form-stack { display: flex; flex-direction: column; gap: 1.75rem; }
 
@@ -996,7 +922,7 @@ const deleteAddress = async (addressId) => {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 1.15rem;
   letter-spacing: 0.02em;
@@ -1005,9 +931,9 @@ const deleteAddress = async (addressId) => {
   margin: 0 0 0.6rem;
 }
 .st-block__title svg { width: 1.3rem; height: 1.3rem; color: var(--strike); flex-shrink: 0; }
-.st-block__desc { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; color: var(--slate); margin: 0 0 0.9rem; }
+.st-block__desc { font-family: 'Be Vietnam Pro', sans-serif; color: var(--slate); margin: 0 0 0.9rem; }
 .st-tags { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.st-tag { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.8rem; font-weight: 600; padding: 0.35rem 0.85rem; background: var(--chalk); border: 1px solid var(--line); color: var(--slate); border-radius: 999px; }
+.st-tag { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.8rem; font-weight: 600; padding: 0.35rem 0.85rem; background: var(--chalk); border: 1px solid var(--line); color: var(--slate); border-radius: 999px; }
 .st-tag--cobalt { color: var(--cobalt); border-color: var(--cobalt); }
 .st-tag--done { color: var(--done); border-color: var(--done); }
 
@@ -1021,11 +947,11 @@ const deleteAddress = async (addressId) => {
 .st-form__col { display: flex; flex-direction: column; gap: 1.25rem; }
 .st-form__field { display: flex; flex-direction: column; gap: 0.5rem; }
 
-.st-label { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--slate); }
+.st-label { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--slate); }
 
 .st-input, .st-select {
   width: 100%;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.92rem;
   color: var(--ink);
   background: var(--chalk);
@@ -1035,7 +961,7 @@ const deleteAddress = async (addressId) => {
 }
 .st-textarea { resize: vertical; }
 .st-input:focus, .st-select:focus { outline: none; border-color: var(--strike); }
-.st-form__hint { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.78rem; color: var(--steel); margin: 0.35rem 0 0; }
+.st-form__hint { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.78rem; color: var(--steel); margin: 0.35rem 0 0; }
 .st-form__actions { display: flex; justify-content: flex-end; gap: 0.75rem; }
 
 /* Status row */
@@ -1043,13 +969,13 @@ const deleteAddress = async (addressId) => {
 .st-status-row__left { display: flex; align-items: center; gap: 1rem; }
 .st-status-icon { width: 2.75rem; height: 2.75rem; display: grid; place-items: center; background: var(--done); color: var(--chalk); border-radius: 50%; }
 .st-status-icon svg { width: 1.3rem; height: 1.3rem; }
-.st-status-row__title { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 700; color: var(--ink); margin: 0 0 0.15rem; }
-.st-status-row__desc { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.85rem; color: var(--slate); margin: 0; }
+.st-status-row__title { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 700; color: var(--ink); margin: 0 0 0.15rem; }
+.st-status-row__desc { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.85rem; color: var(--slate); margin: 0; }
 
 .st-badge {
   display: inline-flex;
   align-items: center;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.75rem;
   letter-spacing: 0.08em;
@@ -1066,7 +992,7 @@ const deleteAddress = async (addressId) => {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.9rem;
   letter-spacing: 0.06em;
@@ -1089,8 +1015,8 @@ const deleteAddress = async (addressId) => {
 /* Empty state */
 .st-empty { text-align: center; background: var(--chalk); border: 1px dashed var(--line); padding: 4rem 1.5rem; }
 .st-empty__icon { width: 3.5rem; height: 3.5rem; margin: 0 auto 1.25rem; color: var(--steel); }
-.st-empty__title { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.4rem; text-transform: uppercase; color: var(--ink); margin: 0 0 0.5rem; }
-.st-empty__hint { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; color: var(--slate); margin: 0 0 1.5rem; }
+.st-empty__title { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.4rem; text-transform: uppercase; color: var(--ink); margin: 0 0 0.5rem; }
+.st-empty__hint { font-family: 'Be Vietnam Pro', sans-serif; color: var(--slate); margin: 0 0 1.5rem; }
 
 /* Modal */
 .st-modal-overlay {
@@ -1102,8 +1028,8 @@ const deleteAddress = async (addressId) => {
 .st-modal { background: var(--chalk); padding: 2rem; width: 100%; max-width: 34rem; max-height: 90vh; overflow-y: auto; }
 .st-modal--wide { max-width: 52rem; }
 .st-modal__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1.75rem; }
-.st-modal__title { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.6rem; text-transform: uppercase; color: var(--ink); margin: 0 0 0.3rem; }
-.st-modal__sub { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; color: var(--slate); margin: 0; font-size: 0.9rem; }
+.st-modal__title { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.6rem; text-transform: uppercase; color: var(--ink); margin: 0 0 0.3rem; }
+.st-modal__sub { font-family: 'Be Vietnam Pro', sans-serif; color: var(--slate); margin: 0; font-size: 0.9rem; }
 .st-modal__close { background: transparent; border: none; color: var(--steel); cursor: pointer; padding: 0.5rem; }
 .st-modal__close svg { width: 1.4rem; height: 1.4rem; }
 .st-modal__section { margin-bottom: 1.75rem; }
@@ -1113,8 +1039,8 @@ const deleteAddress = async (addressId) => {
 .st-style-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); gap: 0.9rem; }
 .st-style-card { background: var(--chalk); border: 1px solid var(--line); padding: 0.9rem; text-align: center; cursor: pointer; transition: border-color 0.2s ease; }
 .st-style-card img { width: 3.5rem; height: 3.5rem; border-radius: 50%; margin: 0 auto 0.5rem; }
-.st-style-card p { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.82rem; font-weight: 600; color: var(--slate); margin: 0; }
-.st-style-card.is-active { border-color: var(--strike); background: #fff1ee; }
+.st-style-card p { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.82rem; font-weight: 600; color: var(--slate); margin: 0; }
+.st-style-card.is-active { border-color: var(--strike); background: #f8efec; }
 
 .st-avatar-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(4rem, 1fr)); gap: 0.75rem; }
 .st-avatar-option { padding: 0.4rem; border: 1px solid var(--line); background: var(--chalk); cursor: pointer; }
@@ -1130,18 +1056,18 @@ const deleteAddress = async (addressId) => {
 .st-address-card__head { display: flex; align-items: flex-start; gap: 0.9rem; margin-bottom: 1.1rem; }
 .st-address-icon { width: 2.75rem; height: 2.75rem; flex-shrink: 0; display: grid; place-items: center; background: var(--ink); color: var(--chalk); border-radius: 50%; }
 .st-address-icon svg { width: 1.25rem; height: 1.25rem; }
-.st-address-card__name { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 1.1rem; color: var(--ink); margin: 0 0 0.3rem; }
+.st-address-card__name { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 1.1rem; color: var(--ink); margin: 0 0 0.3rem; }
 .st-address-card__meta { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
-.st-address-card__count { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.8rem; color: var(--steel); }
+.st-address-card__count { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.8rem; color: var(--steel); }
 .st-address-card__body { display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 1.25rem; }
-.st-address-card__line { display: flex; align-items: flex-start; gap: 0.6rem; font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.9rem; color: var(--slate); margin: 0; }
+.st-address-card__line { display: flex; align-items: flex-start; gap: 0.6rem; font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.9rem; color: var(--slate); margin: 0; }
 .st-address-card__line svg { width: 1.15rem; height: 1.15rem; color: var(--steel); flex-shrink: 0; margin-top: 0.1rem; }
 .st-address-card__actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 
-.st-chip { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.82rem; letter-spacing: 0.04em; text-transform: uppercase; padding: 0.5rem 1rem; border: none; border-radius: 2px; cursor: pointer; background: var(--chalk); color: var(--ink); }
+.st-chip { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.82rem; letter-spacing: 0.04em; text-transform: uppercase; padding: 0.5rem 1rem; border: none; border-radius: 2px; cursor: pointer; background: var(--chalk); color: var(--ink); }
 .st-chip--cobalt { color: var(--cobalt); background: #eef0ff; }
 .st-chip--done { color: var(--done); background: #eafbf1; }
-.st-chip--danger { color: var(--strike); background: #fff1ee; }
+.st-chip--danger { color: var(--strike); background: #f8efec; }
 
 .st-carousel__nav { display: flex; align-items: center; justify-content: space-between; margin-top: 1.5rem; }
 .st-nav-btn { width: 2.75rem; height: 2.75rem; display: grid; place-items: center; background: var(--chalk); border: 1px solid var(--line); border-radius: 50%; cursor: pointer; color: var(--slate); }
@@ -1155,8 +1081,8 @@ const deleteAddress = async (addressId) => {
 .st-checkbox-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .st-checkbox-row__left { display: flex; align-items: flex-start; gap: 0.9rem; }
 .st-checkbox { width: 1.2rem; height: 1.2rem; accent-color: var(--strike); margin-top: 0.15rem; }
-.st-checkbox-row__label { display: block; font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 600; color: var(--ink); cursor: pointer; }
-.st-checkbox-row__hint { display: block; font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.78rem; color: var(--steel); margin-top: 0.15rem; }
+.st-checkbox-row__label { display: block; font-family: 'Be Vietnam Pro', sans-serif; font-weight: 600; color: var(--ink); cursor: pointer; }
+.st-checkbox-row__hint { display: block; font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.78rem; color: var(--steel); margin-top: 0.15rem; }
 
 /* Focus */
 .st-btn:focus-visible, .st-input:focus-visible, .st-select:focus-visible, .st-tab:focus-visible, .st-chip:focus-visible, .st-nav-btn:focus-visible {
@@ -1175,5 +1101,43 @@ const deleteAddress = async (addressId) => {
   .st-btn, .st-tab, .st-style-card { transition: none; }
   .st-spinner { animation: none; }
   .st-carousel__track { transition: none; }
+}
+
+/* Customer profile: use the same warm editorial system as the Figma storefront. */
+.fg-profile-page { color: var(--fg-ink); background: var(--fg-paper); font-family: var(--fg-sans); }
+.fg-profile-page .st-container { max-width: 1280px; }
+.fg-profile-page .st-head { padding: 34px 0 22px; border-bottom: 1px solid var(--fg-line); background: var(--fg-paper); background-image: none; }
+.fg-profile-page .st-head__jersey { color: transparent; -webkit-text-stroke: 1px rgb(168 55 42 / 12%); }
+.fg-profile-page .st-display { margin: 0 0 7px; color: var(--fg-ink); font: 500 clamp(32px, 4.5vw, 48px)/1.1 var(--fg-serif); letter-spacing: -.025em; text-transform: none; }
+.fg-profile-page .st-lead { color: var(--fg-muted); font-size: 13px; line-height: 1.7; }
+.fg-profile-page .st-body { gap: 18px; padding: 20px 20px 64px; }
+.fg-profile-page .st-tabbar { gap: 18px; border: 0; border-bottom: 1px solid var(--fg-line); background: transparent; }
+.fg-profile-page .st-tab { flex: 0 0 auto; min-height: 42px; padding: 8px 2px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--fg-muted); background: transparent; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.fg-profile-page .st-tab:hover { color: var(--fg-ink); background: transparent; }
+.fg-profile-page .st-tab.is-active { border-bottom-color: var(--fg-red); color: var(--fg-red); background: transparent; }
+.fg-profile-page .st-panel { padding: clamp(18px, 3vw, 28px); border: 1px solid var(--fg-line); border-radius: 7px; background: #fff; box-shadow: 0 8px 24px rgb(28 25 23 / 3%); }
+.fg-profile-page .st-form-stack { gap: 14px; }
+.fg-profile-page .st-avatar-block, .fg-profile-page .st-block { padding: 18px; border: 1px solid var(--fg-line); border-radius: 6px; background: #fff; }
+.fg-profile-page .st-block--status { border-color: #d9e8dc; background: #f4faf5; }
+.fg-profile-page .st-block__title { color: var(--fg-ink); font: 500 19px/1.35 var(--fg-serif); letter-spacing: 0; text-transform: none; }
+.fg-profile-page .st-block__desc { color: var(--fg-muted); font-size: 12px; line-height: 1.6; }
+.fg-profile-page .st-label { color: #57534e; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.fg-profile-page .st-input, .fg-profile-page .st-select { min-height: 42px; padding: 9px 11px; border: 1px solid #d6d3d1; border-radius: 4px; color: var(--fg-ink); background: #fff; font: 13px var(--fg-sans); }
+.fg-profile-page .st-input:focus, .fg-profile-page .st-select:focus { border-color: var(--fg-red); box-shadow: 0 0 0 2px rgb(168 55 42 / 10%); }
+.fg-profile-page .st-btn { min-height: 40px; padding: 9px 15px; border: 1px solid var(--fg-line); border-radius: 4px; color: var(--fg-ink); background: #fff; font-size: 12px; letter-spacing: 0; text-transform: none; }
+.fg-profile-page .st-btn:hover { border-color: var(--fg-red); color: var(--fg-red); }
+.fg-profile-page .st-btn--primary, .fg-profile-page .st-btn--primary:hover { border-color: var(--fg-ink); color: #fff; background: var(--fg-ink); }
+.fg-profile-page .st-address-card { padding: 18px; border: 1px solid var(--fg-line); border-radius: 6px; background: #fff; }
+.fg-profile-page .st-empty { padding: 38px 18px; border: 1px solid var(--fg-line); border-radius: 7px; background: #fff; }
+.fg-profile-page .st-empty__title { color: var(--fg-ink); font: 500 22px/1.3 var(--fg-serif); text-transform: none; }
+.fg-profile-page .st-empty__hint { color: var(--fg-muted); font-size: 13px; line-height: 1.7; }
+.fg-profile-page .st-alert { border: 1px solid #f0c8c1; border-left: 3px solid var(--fg-red); border-radius: 5px; }
+.fg-profile-page .st-modal { border: 1px solid var(--fg-line); border-radius: 8px; box-shadow: 0 24px 70px rgb(0 0 0 / 22%); }
+
+@media (max-width: 640px) {
+  .fg-profile-page .st-head { padding: 26px 0 18px; }
+  .fg-profile-page .st-body { padding: 14px 16px 42px; }
+  .fg-profile-page .st-avatar-block, .fg-profile-page .st-block { padding: 14px; }
+  .fg-profile-page .st-tabbar { gap: 12px; overflow-x: auto; }
 }
 </style>

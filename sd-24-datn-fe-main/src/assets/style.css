@@ -1,30 +1,23 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@reference "tailwindcss";
 
 :root {
-  --primary-color: #ff3b18;
-  --primary-color-dark: #c92c10;
-  --secondary-color: #6b7280;
-  --ink: #10141a;
-  /* Nunito: chữ tròn trịa, dễ nhìn hơn Barlow Condensed cũ (vốn hẹp, góc cạnh, khó đọc
-     trên bảng số liệu). Dùng chung 1 font cho cả tiêu đề lẫn nội dung để đồng bộ giao diện. */
-  --font-heading: 'Nunito', 'Be Vietnam Pro', sans-serif;
-  --font-body: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  --primary-color: #a8372a;
+  --primary-color-dark: #872b22;
+  --secondary-color: #78716c;
+  --ink: #1c1917;
+  --font-heading: 'Playfair Display', Georgia, serif;
+  --font-body: 'Be Vietnam Pro', sans-serif;
 }
 
 html {
-  /* Cỡ chữ gốc lớn hơn mặc định trình duyệt (16px) một chút để dễ đọc hơn trên các màn
-     hình quản trị nhiều số liệu - toàn bộ đơn vị rem trong Tailwind sẽ tự scale theo. */
-  font-size: 17px;
+  font-size: 16px;
 }
 
 body {
   font-family: var(--font-body);
-  background-color: #ffffff;
-  color: #000000;
-  /* Đậm hơn mặc định (400) một chút để chữ rõ ràng, dễ đọc hơn trên nền sáng/tối. */
-  font-weight: 500;
+  background-color: #f7f5f2;
+  color: var(--ink);
+  font-weight: 400;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

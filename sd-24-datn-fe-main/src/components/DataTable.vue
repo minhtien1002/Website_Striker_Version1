@@ -374,6 +374,7 @@ export default {
   display: flex;
   flex-direction: column;
   gap: 0;
+  color: #1e293b;
 }
 
 .table-container {
@@ -390,9 +391,9 @@ export default {
 .data-table th {
   background: #f8fafc;
   padding: 16px 12px;
-  text-align: center;
+  text-align: left;
   font-weight: 600;
-  color: #64748b;
+  color: #334155;
   font-size: 0.875rem;
   border-bottom: 1px solid #e2e8f0;
   white-space: nowrap;
@@ -400,7 +401,7 @@ export default {
 
 .data-table th > * {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: center;
   width: 100%;
 }
@@ -409,15 +410,15 @@ export default {
   padding: 16px 12px;
   border-bottom: 1px solid #f1f5f9;
   vertical-align: middle;
-  text-align: center;
+  text-align: left;
 }
 
 .data-table td > * {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: center;
   width: 100%;
-  margin: 0 auto;
+  margin: 0;
 }
 
 /* Đảm bảo các button, badge, icon được căn giữa */
@@ -432,6 +433,14 @@ export default {
 .data-table tbody tr:hover {
   background: #f8fafc;
 }
+
+:global(.dark) .data-table-container { color: #e2e8f0; }
+:global(.dark) .table-container { border-color: #475569; }
+:global(.dark) .data-table th { background: #1e293b; color: #e2e8f0; border-bottom-color: #475569; }
+:global(.dark) .data-table td { border-bottom-color: #334155; }
+:global(.dark) .data-table tbody tr:hover { background: #334155; }
+:global(.dark) .pagination-container { background: #1e293b; }
+:global(.dark) .pagination-summary, :global(.dark) .page-size-selector { color: #cbd5e1; }
 
 /* ===== PAGINATION STYLES ===== */
 .pagination-container {
@@ -457,7 +466,7 @@ export default {
 
 .pagination-summary {
   font-size: 0.9rem;
-  color: #64748b;
+  color: #475569;
   font-weight: 500;
 }
 
@@ -466,7 +475,7 @@ export default {
   align-items: center;
   gap: 8px;
   font-size: 0.9rem;
-  color: #64748b;
+  color: #475569;
 }
 
 .page-size-select {
@@ -572,7 +581,7 @@ export default {
 
 .pagination-current {
   font-size: 0.9rem;
-  color: #64748b;
+  color: #475569;
   font-weight: 500;
 }
 
@@ -581,7 +590,7 @@ export default {
   align-items: center;
   gap: 8px;
   font-size: 0.9rem;
-  color: #64748b;
+  color: #475569;
 }
 
 .goto-input {
@@ -627,10 +636,20 @@ export default {
 
 /* ===== EMPTY STATE ===== */
 .empty-message {
-  text-align: center;
-  color: #64748b;
+  text-align: left;
+  color: #475569;
   font-style: italic;
   padding: 40px 20px;
+}
+
+:global(.dark) .pagination-current, :global(.dark) .goto-page,
+:global(.dark) .empty-message { color: #cbd5e1; }
+:global(.dark) .page-size-select, :global(.dark) .pagination-btn,
+:global(.dark) .page-number-btn:not(.active), :global(.dark) .goto-input,
+:global(.dark) .goto-btn {
+  background: #334155;
+  border-color: #64748b;
+  color: #f1f5f9;
 }
 
 /* ===== RESPONSIVE DESIGN ===== */

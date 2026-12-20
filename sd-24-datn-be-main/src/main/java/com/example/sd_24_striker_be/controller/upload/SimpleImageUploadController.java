@@ -53,7 +53,7 @@ public class SimpleImageUploadController {
             Files.copy(file.getInputStream(), filePath);
             
             // Return URL
-            String imageUrl = "http://localhost:8080/uploads/images/" + filename;
+            String imageUrl = "/uploads/images/" + filename;
             
             Map<String, String> response = new HashMap<>();
             response.put("url", imageUrl);

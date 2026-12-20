@@ -2,7 +2,7 @@
   <div class="ui-page">
     <div class="ui-header">
       <div>
-        <h1 class="ui-title">Sửa sản phẩm</h1>
+        <h1 class="ui-title">Sửa <em>sản phẩm</em></h1>
         <p class="ui-sub" v-if="ma">Mã {{ ma }} · Biến thể (màu, kích cỡ, giá bán, số lượng) sửa ở màn chi tiết sản phẩm.</p>
       </div>
       <button class="ui-btn" @click="goBack"><iconify-icon icon="solar:arrow-left-linear"></iconify-icon> Quay lại</button>

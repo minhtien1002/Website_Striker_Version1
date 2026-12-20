@@ -5,6 +5,7 @@
       :items="breadcrumbItems"
       :show-page-info="true"
       page-title="Thêm Nhân Viên Mới"
+      page-title-accent="Nhân Viên Mới"
       page-description="Tạo nhân viên mới cho hệ thống quản lý"
       page-icon="solar:user-plus-bold-duotone"
       :page-stats="pageStats"
@@ -118,6 +119,14 @@
                         placeholder="example@company.com"
                         required
                       />
+                    </div>
+
+                    <!-- CCCD -->
+                    <div class="form-group col-span-full">
+                      <label class="form-label">Mật khẩu đăng nhập ban đầu <span class="required">*</span></label>
+                      <input v-model="employee.matKhau" type="password" class="form-input"
+                        autocomplete="new-password" minlength="8" required
+                        placeholder="Ít nhất 8 ký tự; bàn giao riêng cho nhân viên" />
                     </div>
 
                     <!-- CCCD -->
@@ -343,6 +352,7 @@ const employee = ref({
   soDienThoai: '',
   cccd: '',
   email: '',
+  matKhau: '',
   diaChiSoNhaTenDuong: '',
   diaChiPhuongXa: '',
   diaChiQuanHuyen: '',
@@ -440,7 +450,7 @@ const validateEmployee = async (emp) => {
       email: emp.email,
       soDienThoai: emp.soDienThoai,
       tenDangNhap: emp.email, // Use email as username
-      matKhau: '123456',
+      matKhau: emp.matKhau,
       idQuyenHan: 2
     }
 
@@ -480,7 +490,7 @@ const submitForm = async () => {
 
   loading.value = true
   try {
-    console.log('Frontend employee data:', employee.value)
+    // Không ghi dữ liệu cá nhân hoặc mật khẩu ra console.
     console.log('Selected address:', {
       province: selectedProvince.value,
       district: selectedDistrict.value,
@@ -504,11 +514,11 @@ const submitForm = async () => {
       tenDangNhap: null,
       email: employee.value.email,
       soDienThoai: employee.value.soDienThoai,
-      matKhau: '123456', // Default password
+      matKhau: employee.value.matKhau,
       idQuyenHan: 2 // Default role ID for employee
     }
 
-    console.log('Backend data to send:', backendData)
+    // Không ghi mật khẩu ra console.
 
     // Import and call API
     const { default: nhanVienAPI } = await import('@/services/api/APINhanVien/NhanVienAPI.js')
@@ -542,6 +552,7 @@ const resetForm = () => {
     soDienThoai: '',
     cccd: '',
     email: '',
+    matKhau: '',
     diaChiSoNhaTenDuong: '',
     diaChiPhuongXa: '',
     diaChiQuanHuyen: '',
@@ -556,28 +567,7 @@ const resetForm = () => {
 
 // CCCD Scanning
 const scanCCCD = () => {
-  // Simulate CCCD scanning functionality
-  toast.info('Đang khởi động chức năng quét CCCD...')
-  
-  // Here you would integrate with actual CCCD scanning API/library
-  // For now, we'll simulate the process
-  setTimeout(() => {
-    // Simulated CCCD data
-    const mockCCCDData = {
-      tenNhanVien: 'Nguyễn Văn An',
-      ngaySinh: '1990-05-15',
-      gioiTinh: true,
-      cccd: '123456789012',
-      diaChiSoNhaTenDuong: '123 Đường ABC',
-      diaChiPhuongXa: 'Phường Tân Bình',
-      diaChiQuanHuyen: 'Quận 1',
-      diaChiTinhThanh: 'TP. Hồ Chí Minh'
-    }
-    
-    // Fill form with scanned data
-    Object.assign(employee.value, mockCCCDData)
-    toast.success('Quét CCCD thành công! Thông tin đã được điền tự động.')
-  }, 2000)
+  toast.warning('Chưa tích hợp thiết bị quét CCCD. Vui lòng nhập thông tin từ giấy tờ thật.')
 }
 
 // Address selection functions
@@ -628,7 +618,7 @@ const goBack = () => {
 /* ===== GENERAL STYLES ===== */
 .employee-add-container {
   min-height: 100vh;
-  font-family: 'Nunito', 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 /* ===== MAIN CONTENT ===== */

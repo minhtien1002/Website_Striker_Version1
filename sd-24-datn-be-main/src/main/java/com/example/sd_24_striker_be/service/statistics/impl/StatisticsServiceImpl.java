@@ -3,10 +3,12 @@ package com.example.sd_24_striker_be.service.statistics.impl;
 import com.example.sd_24_striker_be.dto.statistics.*;
 import com.example.sd_24_striker_be.repository.bill.HoaDonRepository;
 import com.example.sd_24_striker_be.repository.bill.HoaDonChiTietRepository;
+import com.example.sd_24_striker_be.repository.bill.PhieuDoiTraRepository;
 import com.example.sd_24_striker_be.repository.account.KhachHang.KhachHangRepository;
 import com.example.sd_24_striker_be.repository.product.SanPhamRepository;
 import com.example.sd_24_striker_be.service.statistics.StatisticsService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -24,19 +26,20 @@ import java.util.stream.Collectors;
 public class StatisticsServiceImpl implements StatisticsService {
 
     private final HoaDonRepository hoaDonRepository;
+    private final PhieuDoiTraRepository phieuDoiTraRepository;
     private final HoaDonChiTietRepository hoaDonChiTietRepository;
     private final KhachHangRepository khachHangRepository;
     private final SanPhamRepository sanPhamRepository;
     private final com.example.sd_24_striker_be.repository.product.AnhSanPhamRepository anhSanPhamRepository;
 
-    private static final String ANH_MAC_DINH =
-        "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=100&h=100&fit=crop&crop=center";
+    private static final String ANH_MAC_DINH = null;
 
     @Override
     public DashboardStatsResponse getDashboardStats() {
         // Get stats for last 30 days by default
         LocalDate endDate = LocalDate.now();
-        LocalDate startDate = endDate.minusDays(30);
+        // Inclusive BETWEEN range: today plus the previous 29 days is exactly 30 days.
+        LocalDate startDate = endDate.minusDays(29);
         
         return getDashboardStatsByDateRange(
             startDate.format(DateTimeFormatter.ISO_LOCAL_DATE),
@@ -50,13 +53,18 @@ public class StatisticsServiceImpl implements StatisticsService {
         LocalDate end = LocalDate.parse(endDate);
         LocalDate today = LocalDate.now();
 
-        // Main stats - mọi đơn KHÔNG bị loại khỏi doanh thu (loại trừ đơn nháp=0, đã hủy=6,
-        // đã hoàn hàng=8 - xem HoaDonRepository và HoaDonStatus.isExcludedFromRevenue).
+        // Main stats - mọi đơn KHÔNG bị loại khỏi doanh thu (loại trừ nháp=0, hủy=6,
+        // đã hoàn hàng=8, giao thất bại=9 và đã hoàn kho=10).
         // (Chú thích cũ ở đây ghi nhầm "trangThai = 2 nghĩa là hoàn thành" - không đúng,
         // trangThai=2 thực ra là "Chờ xử lý"; bản thân câu query bên dưới vẫn đúng.)
         BigDecimal totalRevenue = hoaDonRepository.getTotalRevenueByDateRange(start, end);
+        BigDecimal totalRefunds = phieuDoiTraRepository.sumCompletedRefunds(
+                java.sql.Timestamp.valueOf(start.atStartOfDay()),
+                java.sql.Timestamp.valueOf(end.plusDays(1).atStartOfDay()));
         Long totalOrders = hoaDonRepository.getTotalOrdersByDateRange(start, end);
+        Long completedOrders = hoaDonRepository.getCompletedOrdersByDateRange(start, end);
         Long totalCustomers = khachHangRepository.getTotalActiveCustomers();
+        Long newCustomers = khachHangRepository.getNewActiveCustomersByDateRange(start, end);
         Long totalProducts = sanPhamRepository.getTotalActiveProducts();
 
         // Today's stats for breadcrumb
@@ -69,25 +77,30 @@ public class StatisticsServiceImpl implements StatisticsService {
 
         // Revenue trend data (last 15 days)
         List<RevenueDataPoint> revenueData = getRevenueDataPoints(start, end);
+        List<ChannelRevenueTrendPoint> channelRevenueData = getChannelRevenueTrend(start, end);
 
         // Category performance
         List<CategoryPerformance> categoryData = getCategoryPerformance(start, end);
 
-        // Sản phẩm bán chạy: luôn tính trong 1 tháng gần nhất (không theo khoảng ngày đang lọc)
-        List<TopProductStats> topProducts = getTopProductsLastMonth(today);
+        // Top sản phẩm phải dùng cùng khoảng ngày của báo cáo, không cố định theo tháng hiện tại.
+        List<TopProductStats> topProducts = getTopProducts(start, end);
 
         // Recent orders
-        List<RecentOrderStats> recentOrders = getRecentOrders();
+        List<RecentOrderStats> recentOrders = getRecentOrders(start, end);
 
         return DashboardStatsResponse.builder()
             .totalRevenue(totalRevenue != null ? totalRevenue : BigDecimal.ZERO)
+            .totalRefunds(totalRefunds != null ? totalRefunds : BigDecimal.ZERO)
             .totalOrders(totalOrders != null ? totalOrders : 0L)
             .totalCustomers(totalCustomers != null ? totalCustomers : 0L)
             .totalProducts(totalProducts != null ? totalProducts : 0L)
+            .completedOrders(completedOrders != null ? completedOrders : 0L)
+            .newCustomers(newCustomers != null ? newCustomers : 0L)
             .todayRevenue(todayRevenue != null ? todayRevenue : BigDecimal.ZERO)
             .todayOrders(todayOrders != null ? todayOrders : 0L)
             .todayVisitors(todayVisitors)
             .revenueData(revenueData)
+            .channelRevenueData(channelRevenueData)
             .categoryData(categoryData)
             .topProducts(topProducts)
             .recentOrders(recentOrders)
@@ -113,6 +126,31 @@ public class StatisticsServiceImpl implements StatisticsService {
         }
         
         return dataPoints;
+    }
+
+    private List<ChannelRevenueTrendPoint> getChannelRevenueTrend(LocalDate startDate, LocalDate endDate) {
+        Map<String, ChannelRevenueTrendPoint> pointsByDayAndChannel = new LinkedHashMap<>();
+        for (Object[] row : hoaDonRepository.getDailyRevenueByChannel(startDate, endDate)) {
+            LocalDate date = ((java.sql.Date) row[0]).toLocalDate();
+            String channel = phanLoaiNguonDon((String) row[1]);
+            BigDecimal revenue = row[2] != null ? (BigDecimal) row[2] : BigDecimal.ZERO;
+            Long orderCount = ((Number) row[3]).longValue();
+            String key = date + "|" + channel;
+
+            ChannelRevenueTrendPoint point = pointsByDayAndChannel.get(key);
+            if (point == null) {
+                pointsByDayAndChannel.put(key, ChannelRevenueTrendPoint.builder()
+                        .date(date.format(DateTimeFormatter.ISO_LOCAL_DATE))
+                        .maKenh(channel)
+                        .doanhThu(revenue)
+                        .soHoaDon(orderCount)
+                        .build());
+            } else {
+                point.setDoanhThu(point.getDoanhThu().add(revenue));
+                point.setSoHoaDon(point.getSoHoaDon() + orderCount);
+            }
+        }
+        return new ArrayList<>(pointsByDayAndChannel.values());
     }
 
     @Override
@@ -252,21 +290,20 @@ public class StatisticsServiceImpl implements StatisticsService {
     }
 
     /**
-     * Top 5 sản phẩm bán chạy trong 1 tháng gần nhất (tính theo số lượng đã bán, gồm cả
-     * hôm nay). Tăng trưởng = so với 1 tháng liền trước đó; null nếu tháng trước chưa bán
-     * được cái nào (FE hiển thị "Mới"). Trước đây tăng trưởng là số NGẪU NHIÊN (Math.random).
+     * Top 5 sản phẩm bán chạy trong kỳ báo cáo (tính theo số lượng đã bán). Tăng trưởng
+     * được so với kỳ liền trước có cùng độ dài; null nếu kỳ trước chưa có doanh số.
      */
-    private List<TopProductStats> getTopProductsLastMonth(LocalDate today) {
-        LocalDate startDate = today.minusMonths(1).plusDays(1);
+    private List<TopProductStats> getTopProducts(LocalDate startDate, LocalDate endDate) {
+        long periodDays = java.time.temporal.ChronoUnit.DAYS.between(startDate, endDate) + 1;
         LocalDate prevEnd = startDate.minusDays(1);
-        LocalDate prevStart = prevEnd.minusMonths(1).plusDays(1);
+        LocalDate prevStart = prevEnd.minusDays(periodDays - 1);
 
         java.util.Map<Integer, Long> soldPrevMonth = new java.util.HashMap<>();
         for (Object[] row : hoaDonRepository.getTopProducts(prevStart, prevEnd)) {
             soldPrevMonth.put((Integer) row[0], ((Number) row[5]).longValue());
         }
 
-        List<Object[]> topProductsData = hoaDonRepository.getTopProducts(startDate, today);
+        List<Object[]> topProductsData = hoaDonRepository.getTopProducts(startDate, endDate);
 
         return topProductsData.stream()
             .limit(5) // Top 5 products
@@ -304,8 +341,9 @@ public class StatisticsServiceImpl implements StatisticsService {
             .collect(Collectors.toList());
     }
 
-    private List<RecentOrderStats> getRecentOrders() {
-        List<Object[]> recentOrdersData = hoaDonRepository.getRecentOrders();
+    private List<RecentOrderStats> getRecentOrders(LocalDate startDate, LocalDate endDate) {
+        List<Object[]> recentOrdersData = hoaDonRepository.getRecentOrdersByDateRange(
+                startDate, endDate, PageRequest.of(0, 5));
         
         return recentOrdersData.stream()
             .limit(5) // Last 5 orders
@@ -327,7 +365,7 @@ public class StatisticsServiceImpl implements StatisticsService {
                 }
                 
                 String status = getStatusText(trangThai);
-                String customerAvatar = "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=40&h=40&fit=crop&crop=face";
+                String customerAvatar = null;
 
                 return RecentOrderStats.builder()
                     .orderId(orderId)
@@ -352,19 +390,21 @@ public class StatisticsServiceImpl implements StatisticsService {
 
     // ==================== Bóc tách doanh thu theo kênh bán / phương thức thanh toán ====================
 
-    // Chỉ còn 2 kênh theo cách thu tiền: COD (thu tiền mặt - gồm cả tiền mặt tại quầy) và
-    // Chuyển khoản (chuyển khoản / VNPay / Momo / ZaloPay / thẻ). Trước đây có thêm "Tại quầy"
-    // và "Khác", cộng bảng chi tiết từng phương thức nên màn thống kê hiện tới 7 mục.
+    // Nguồn đơn và phương thức thu tiền là hai trục khác nhau: không dùng COD để suy ra Online.
     private static final String KENH_COD = "COD";
     private static final String KENH_CHUYEN_KHOAN = "CHUYEN_KHOAN";
+    private static final String KENH_ONLINE = "ONLINE";
+    private static final String KENH_TAI_QUAY = "TAI_QUAY";
+    private static final String KENH_KHAC = "KHAC";
 
     private static final Map<String, String> TEN_KENH = Map.of(
-            KENH_COD, "COD",
-            KENH_CHUYEN_KHOAN, "Chuyển khoản"
+            KENH_ONLINE, "Online",
+            KENH_TAI_QUAY, "Tại quầy",
+            KENH_KHAC, "Chưa rõ nguồn"
     );
 
-    /** Thứ tự cố định để FE luôn vẽ biểu đồ theo cùng một thứ tự cột. */
-    private static final List<String> THU_TU_KENH = List.of(KENH_COD, KENH_CHUYEN_KHOAN);
+    /** Thứ tự nguồn đơn cố định để FE luôn vẽ biểu đồ nhất quán. */
+    private static final List<String> THU_TU_KENH = List.of(KENH_ONLINE, KENH_TAI_QUAY, KENH_KHAC);
 
     @Override
     public RevenueBreakdownResponse getRevenueBreakdown(LocalDate startDate, LocalDate endDate) {
@@ -377,7 +417,7 @@ public class StatisticsServiceImpl implements StatisticsService {
             soDonTheoKenh.put(kenh, 0L);
         }
 
-        // Gom theo từng kieu_thanh_toan cụ thể để hiển thị bảng chi tiết bên dưới biểu đồ.
+        // Gom theo phương thức đại diện; đơn thanh toán kết hợp cần sổ thu tiền riêng để đối soát thực thu.
         Map<String, BigDecimal> doanhThuTheoPhuongThuc = new LinkedHashMap<>();
         Map<String, Long> soDonTheoPhuongThuc = new LinkedHashMap<>();
         Map<String, String> kenhCuaPhuongThuc = new LinkedHashMap<>();
@@ -390,7 +430,7 @@ public class StatisticsServiceImpl implements StatisticsService {
             String kieuThanhToan = (String) row[1];
             BigDecimal tien = row[2] != null ? (BigDecimal) row[2] : BigDecimal.ZERO;
 
-            String kenh = phanLoaiKenh(loaiDon, kieuThanhToan);
+            String kenh = phanLoaiNguonDon(loaiDon);
             doanhThuTheoKenh.merge(kenh, tien, BigDecimal::add);
             soDonTheoKenh.merge(kenh, 1L, Long::sum);
 
@@ -398,7 +438,7 @@ public class StatisticsServiceImpl implements StatisticsService {
                     ? "Chưa ghi nhận" : kieuThanhToan;
             doanhThuTheoPhuongThuc.merge(tenPhuongThuc, tien, BigDecimal::add);
             soDonTheoPhuongThuc.merge(tenPhuongThuc, 1L, Long::sum);
-            kenhCuaPhuongThuc.putIfAbsent(tenPhuongThuc, kenh);
+            kenhCuaPhuongThuc.putIfAbsent(tenPhuongThuc, phanLoaiPhuongThuc(kieuThanhToan));
 
             tongDoanhThu = tongDoanhThu.add(tien);
             tongSoHoaDon++;
@@ -436,13 +476,20 @@ public class StatisticsServiceImpl implements StatisticsService {
     }
 
     /**
-     * Xếp một hóa đơn vào đúng MỘT trong 2 kênh theo cách thu tiền: thanh toán điện tử
+     * Xếp phương thức đại diện vào một trong hai nhóm cách thu tiền: thanh toán điện tử
      * (chuyển khoản, VNPay, Momo, ZaloPay, thẻ) -> "Chuyển khoản"; còn lại (COD, tiền mặt tại
      * quầy / khi nhận hàng, chưa ghi nhận) -> "COD". So khớp nới lỏng vì cột
      * {@code phuong_thuc_thanh_toan.kieu_thanh_toan} chứa lẫn nhãn tiếng Việt ("Tiền mặt",
      * "COD - Thanh toán khi nhận hàng") và mã do code sinh ("COD", "VNPAY", "TIEN_MAT").
      */
-    private String phanLoaiKenh(String loaiDon, String kieuThanhToan) {
+    private String phanLoaiNguonDon(String loaiDon) {
+        String loai = chuanHoa(loaiDon);
+        if (loai.equals("ONLINE")) return KENH_ONLINE;
+        if (loai.equals("TAI QUAY")) return KENH_TAI_QUAY;
+        return KENH_KHAC;
+    }
+
+    private String phanLoaiPhuongThuc(String kieuThanhToan) {
         String kieu = chuanHoa(kieuThanhToan);
         if (kieu.contains("CHUYEN KHOAN") || kieu.contains("VNPAY") || kieu.contains("MOMO")
                 || kieu.contains("ZALOPAY") || kieu.contains("BANKING") || kieu.contains("THE")) {

@@ -17,6 +17,8 @@ public class KhachHangOverviewResponse {
     private Long completedOrders;
     private Long processingOrders;
     private Long cancelledOrders;
+    private Long returnedOrders;
+    private Long exceptionOrders;
     
     // Financial statistics
     private BigDecimal totalSpent;

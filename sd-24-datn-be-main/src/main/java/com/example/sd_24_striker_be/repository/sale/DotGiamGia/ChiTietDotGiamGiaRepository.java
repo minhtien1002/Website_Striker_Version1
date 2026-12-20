@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.List;
 
 public interface ChiTietDotGiamGiaRepository extends JpaRepository<ChiTietDotGiamGia, Integer> {
@@ -16,7 +17,9 @@ public interface ChiTietDotGiamGiaRepository extends JpaRepository<ChiTietDotGia
            "AND ctdgg.deleted = false " +
            "AND dgg.deleted = false " +
            "AND dgg.trangThai = true " +
-           "AND dgg.ngayBatDau <= CURRENT_TIMESTAMP " +
-           "AND dgg.ngayKetThuc >= CURRENT_TIMESTAMP")
-    List<ChiTietDotGiamGia> findActiveDiscountsByProductDetail(@Param("productDetailId") Integer productDetailId);
+           "AND dgg.ngayBatDau <= :today " +
+           "AND dgg.ngayKetThuc >= :today")
+    List<ChiTietDotGiamGia> findActiveDiscountsByProductDetail(
+            @Param("productDetailId") Integer productDetailId,
+            @Param("today") LocalDate today);
 }

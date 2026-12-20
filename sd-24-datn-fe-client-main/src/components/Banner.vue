@@ -1,272 +1,271 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 
+const props = defineProps({
+  collections: { type: Array, default: () => [] },
+  activeProductCount: { type: Number, default: 0 }
+})
+
 // Dữ liệu cho banner slider
 const banners = [
   {
-    // Sân vận động về đêm, khán đài kín người — đúng tinh thần "chuẩn phong độ sân cỏ".
-    // Ảnh trước đây trỏ '/public/banner2.jpg': sai đường dẫn (Vite serve file tĩnh
-    // từ gốc '/', không phải '/public/') nên banner bị vỡ hình từ đầu.
-    image: 'https://images.pexels.com/photos/35898730/pexels-photo-35898730.jpeg?auto=compress&cs=tinysrgb&w=1600',
-    title: 'Chuẩn Phong Độ Sân Cỏ',
+    // Ảnh chụp vận động viên thật từ Pexels, đã lưu cục bộ để banner không phụ thuộc CDN.
+    image: '/hero-woman-runner-real.jpg',
+    objectPosition: '50% 30%',
+    title: 'Trang phục dành cho những khoảnh khắc bạn muốn <em>bứt phá</em>',
     description:
-      'Tự hào khoác lên mình những mẫu áo thể thao mang tinh thần thi đấu, kết hợp giữa thiết kế hiện đại và chất vải cao cấp.'
+      'Vải AirFlex thấm hút nhanh, co giãn 4 chiều, phom dáng gọn gàng. Từ sân bóng, phòng gym đến đường chạy — chọn màu sắc, chất liệu và đường cắt để bạn tự tin vận động.'
   },
   {
-    // Vận động viên chạy bộ giờ vàng — khớp chủ đề "bền bỉ trên đường chạy".
-    image: 'https://images.pexels.com/photos/29840338/pexels-photo-29840338.jpeg?auto=compress&cs=tinysrgb&w=1600',
+    // Ảnh chụp nhóm chạy bộ thật từ Pexels.
+    image: '/hero-running-group-real.jpg',
+    objectPosition: '50% 42%',
     title: 'Bền Bỉ Trên Từng Đường Chạy',
     description:
       'Mỗi chiếc áo là một người bạn đồng hành bền bỉ, mang đến sự thoải mái và phong cách riêng cho mọi buổi tập.'
   },
   {
-    // Sân bóng phủ hoàng hôn, đúng tinh thần "kết nối đam mê".
-    image: 'https://images.pexels.com/photos/15207755/pexels-photo-15207755.jpeg?auto=compress&cs=tinysrgb&w=1600',
+    // Ảnh chụp sân bóng và người chơi thật từ Pexels.
+    image: '/hero-football-real.jpg',
+    objectPosition: '50% 56%',
     title: 'STRIKER - Kết Nối Đam Mê',
     description:
       'Thương hiệu được sinh ra từ tình yêu thể thao. Chúng tôi mong muốn rằng những sản phẩm không chỉ để mặc, mà còn để tự hào.'
   }
 ]
 
-// Trạng thái reactive cho index banner hiện tại và trạng thái chuyển động
 const currentBannerIndex = ref(0)
-const isTransitioning = ref(false)
-let autoSlideInterval = null
-
-// Thuộc tính tính toán để lấy đối tượng banner hiện tại
 const currentBanner = computed(() => banners[currentBannerIndex.value])
-
-// Cập nhật emit để chấp nhận tên bộ sưu tập
+const isPointerInside = ref(false)
+const isFocusInside = ref(false)
 const emit = defineEmits(['scrollToProducts', 'scrollToCollection'])
+let autoSlideInterval
 
-// Chức năng chuyển đến banner tiếp theo
-const nextBanner = () => {
-  if (isTransitioning.value) return
-  isTransitioning.value = true
-  setTimeout(() => {
-    currentBannerIndex.value = (currentBannerIndex.value + 1) % banners.length
-    isTransitioning.value = false
-  }, 500)
+const showBanner = (index) => {
+  currentBannerIndex.value = (index + banners.length) % banners.length
+}
+const nextBanner = () => showBanner(currentBannerIndex.value + 1)
+const prevBanner = () => showBanner(currentBannerIndex.value - 1)
+const onFocusOut = (event) => {
+  if (!event.currentTarget.contains(event.relatedTarget)) isFocusInside.value = false
+}
+const onKeydown = (event) => {
+  if (event.key === 'ArrowLeft') prevBanner()
+  if (event.key === 'ArrowRight') nextBanner()
+}
+const scrollToProducts = () => emit('scrollToProducts', 'Tất cả sản phẩm')
+const advanceWhenReady = () => {
+  if (!isPointerInside.value && !isFocusInside.value && document.visibilityState === 'visible') nextBanner()
 }
 
-// Chức năng chuyển đến banner trước đó
-const prevBanner = () => {
-  if (isTransitioning.value) return
-  isTransitioning.value = true
-  setTimeout(() => {
-    currentBannerIndex.value = (currentBannerIndex.value - 1 + banners.length) % banners.length
-    isTransitioning.value = false
-  }, 500)
-}
-
-// Chức năng chuyển đến một banner cụ thể theo index
-const goToBanner = (index) => {
-  if (isTransitioning.value || index === currentBannerIndex.value) return
-  isTransitioning.value = true
-  setTimeout(() => {
-    currentBannerIndex.value = index
-    isTransitioning.value = false
-  }, 500)
-}
-
-// Chức năng bắt đầu interval tự động trượt
-const startAutoSlide = () => {
-  clearInterval(autoSlideInterval)
-  autoSlideInterval = setInterval(() => {
-    nextBanner()
-  }, 20000) // 20000ms = 20 giây
-}
-
-// Lifecycle hook: onMounted để bắt đầu tự động trượt
 onMounted(() => {
-  startAutoSlide()
+  autoSlideInterval = window.setInterval(advanceWhenReady, 9000)
 })
-
-// Lifecycle hook: onUnmounted để xóa interval tự động trượt
-onUnmounted(() => {
-  clearInterval(autoSlideInterval)
-})
-
-// Cập nhật hàm xử lý click để truyền tên bộ sưu tập
-const scrollToCollection = (collectionTitle) => {
-  emit('scrollToProducts', collectionTitle);
-};
-
-// Hàm mới, để cuộn đến phần 'Tất cả sản phẩm'
-const scrollToProducts = () => {
-  emit('scrollToProducts', 'Tất cả sản phẩm');
-}
+onUnmounted(() => window.clearInterval(autoSlideInterval))
 </script>
 
 <template>
-  <div class="container mx-auto px-4 mt-0 mb-8">
-    <section class="relative overflow-hidden rounded-xl banner-container">
-      <!-- Banner Image -->
-      <div class="absolute inset-0 bg-cover bg-center transition-opacity duration-500"
-        :style="{ backgroundImage: `url(${currentBanner.image})`, opacity: isTransitioning ? 0 : 1 }"></div>
-      <!-- Overlay -->
-      <div class="absolute inset-0 bg-black opacity-50"></div>
-      <!-- Banner Content -->
-      <div class="relative z-10 h-full flex items-center text-white">
-        <div class="w-full px-4 sm:px-6 lg:px-8">
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center min-h-full">
-          <!-- Left Content -->
-          <div class="banner-content text-center lg:text-left order-2 lg:order-1">
-            <h2 class="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold mb-4 sm:mb-6 animate-fade-in-up leading-tight"
+  <div class="w-full mt-0 mb-0">
+    <section
+      class="relative isolate overflow-hidden banner-container"
+      aria-label="Bộ sưu tập STRIKER"
+      tabindex="0"
+      @pointerenter="isPointerInside = true"
+      @pointerleave="isPointerInside = false"
+      @focusin="isFocusInside = true"
+      @focusout="onFocusOut"
+      @keydown="onKeydown"
+    >
+      <Transition name="banner-fade">
+        <img
+          :key="currentBanner.image"
+          :src="currentBanner.image"
+          :alt="currentBanner.description"
+          class="banner-image"
+          :style="{ objectPosition: currentBanner.objectPosition }"
+          fetchpriority="high"
+        />
+      </Transition>
+      <div class="banner-overlay absolute inset-0"></div>
+      <div class="relative z-10 flex h-full items-center text-white pointer-events-none">
+        <div class="mx-auto w-full max-w-[1280px] px-6 py-16 sm:px-10 lg:px-16">
+          <div :key="currentBannerIndex" class="banner-content max-w-2xl text-left pointer-events-auto">
+            <span class="banner-eyebrow">STRIKER · SPORTSWEAR</span>
+            <h2 class="font-semibold mb-5 leading-tight"
               v-html="currentBanner.title"></h2>
-            <p class="text-sm sm:text-base md:text-lg lg:text-xl mb-6 sm:mb-8 animate-fade-in-up delay-200 leading-relaxed opacity-90">
+            <p class="max-w-xl mb-7 sm:mb-9 leading-relaxed text-white/85">
               {{ currentBanner.description }}
             </p>
-            <div class="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
+            <div class="flex flex-wrap gap-3">
               <button @click="scrollToProducts"
-                class="bg-accent-500 hover:bg-accent-600 text-white font-semibold py-3 px-8 md:py-4 md:px-10 rounded-full transition-all duration-300 transform hover:scale-105 shadow-lg text-sm sm:text-base md:text-lg">
-                Mua Ngay
+                class="banner-primary inline-flex items-center justify-center font-semibold py-3.5 px-7 md:py-4 md:px-8 transition-colors text-sm sm:text-base">
+                Khám phá bộ sưu tập
               </button>
-              <button @click="scrollToCollection('ÁO BÓNG ĐÁ')"
-                class="border-2 border-white text-white hover:bg-white hover:text-gray-900 font-semibold py-3 px-8 md:py-4 md:px-10 rounded-full transition-all duration-300 text-sm sm:text-base md:text-lg">
-                Khám Phá
-              </button>
+              <router-link to="/discounts"
+                class="banner-secondary inline-flex items-center justify-center font-semibold py-3.5 px-7 md:py-4 md:px-8 transition-colors text-sm sm:text-base">
+                Xem ưu đãi
+              </router-link>
             </div>
-          </div>
-          
-          <!-- Right Content - Visual Element -->
-          <div class="order-1 lg:order-2 flex justify-center lg:justify-end">
-            <div class="relative">
-              <!-- Decorative elements for visual balance -->
-              <div class="absolute -top-4 -right-4 w-24 h-24 bg-accent-500 rounded-full opacity-20 animate-pulse"></div>
-              <div class="absolute -bottom-6 -left-6 w-16 h-16 bg-white rounded-full opacity-10"></div>
-              
-              <!-- Brand highlight -->
-              <div class="bg-white bg-opacity-10 backdrop-blur-sm rounded-2xl p-6 sm:p-8 border border-white border-opacity-20">
-                <div class="text-center">
-                  <div class="text-4xl sm:text-5xl md:text-6xl font-bold mb-2 text-accent-300">
-                    STRIKER
-                  </div>
-                  <div class="text-sm sm:text-base text-white opacity-80 font-medium">
-                    Chính hãng · Chuẩn phong độ
-                  </div>
-                  <div class="mt-4 flex justify-center space-x-2">
-                    <div class="w-2 h-2 bg-accent-400 rounded-full animate-bounce"></div>
-                    <div class="w-2 h-2 bg-accent-400 rounded-full animate-bounce" style="animation-delay: 0.1s"></div>
-                    <div class="w-2 h-2 bg-accent-400 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
-                  </div>
-                </div>
-              </div>
+            <div class="banner-stats" aria-label="Thông tin mua sắm STRIKER">
+              <div v-if="props.activeProductCount > 0"><strong>{{ props.activeProductCount }}</strong><span>SẢN PHẨM ĐANG BÁN</span></div>
+              <div><strong>7 ngày</strong><span>ĐỔI TRẢ THEO CHÍNH SÁCH</span></div>
+              <div><strong>Toàn quốc</strong><span>GIAO HÀNG</span></div>
             </div>
-          </div>
           </div>
         </div>
       </div>
-      <!-- Navigation Arrows -->
-      <button @click="prevBanner"
-        class="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 p-1.5 sm:p-2 bg-white bg-opacity-30 hover:bg-opacity-50 transition-colors duration-300 rounded-full z-20">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 sm:h-8 sm:w-8 text-white" fill="none" viewBox="0 0 24 24"
-          stroke="currentColor">
+      <button @click="prevBanner" aria-label="Ảnh giới thiệu trước" class="banner-arrow banner-arrow--previous">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
         </svg>
       </button>
-      <button @click="nextBanner"
-        class="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 p-1.5 sm:p-2 bg-white bg-opacity-30 hover:bg-opacity-50 transition-colors duration-300 rounded-full z-20">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 sm:h-8 sm:w-8 text-white" fill="none" viewBox="0 0 24 24"
-          stroke="currentColor">
+      <button @click="nextBanner" aria-label="Ảnh giới thiệu tiếp theo" class="banner-arrow banner-arrow--next">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
         </svg>
       </button>
-      <!-- Navigation Dots -->
-      <div class="absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 flex gap-2 z-20">
-        <span v-for="(banner, index) in banners" :key="index" @click="goToBanner(index)" :class="[
-          'h-2.5 w-2.5 sm:h-3 sm:w-3 rounded-full cursor-pointer transition-colors duration-300',
-          index === currentBannerIndex
-            ? 'bg-white'
-            : 'bg-gray-400 bg-opacity-50 hover:bg-opacity-70'
-        ]">
-        </span>
+      <div class="banner-pagination" aria-label="Chọn ảnh giới thiệu">
+        <button
+          v-for="(banner, index) in banners"
+          :key="banner.image"
+          :class="['banner-pagination__dot', { 'is-active': index === currentBannerIndex }]"
+          :aria-label="`Hiển thị ảnh ${index + 1}`"
+          :aria-current="index === currentBannerIndex ? 'true' : undefined"
+          @click="showBanner(index)"
+        ></button>
       </div>
     </section>
   </div>
 </template>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@300;400;500;600;700&display=swap');
-
-h2 {
-  font-family: 'Josefin Sans', sans-serif;
-}
-
-.animate-fade-in-up {
-  animation: fadeInUp 1s ease-in-out;
-}
-
-.animate-fade-in-up.delay-200 {
-  animation-delay: 0.2s;
-}
-
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.cta-button {
-  background-color: #f7f7f7;
-  color: #1a1a1a;
-  font-weight: 700;
-  padding: 12px 32px;
-  border-radius: 9999px;
-  box-shadow:
-    0 10px 15px -3px rgba(0, 0, 0, 0.1),
-    0 4px 6px -2px rgba(0, 0, 0, 0.05);
-  transition-property: background-color, transform, box-shadow;
-  transition-duration: 300ms;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.cta-button:hover {
-  background-color: #e5e7eb;
-  transform: scale(1.05);
-  box-shadow:
-    0 20px 25px -5px rgba(0, 0, 0, 0.1),
-    0 10px 10px -5px rgba(0, 0, 0, 0.04);
-}
-
 .banner-container {
-  margin-left: auto;
-  margin-right: auto;
-  padding-left: 1rem;
-  padding-right: 1rem;
-  height: calc(100vh - 80px);
-  max-height: 700px;
-  min-height: 400px;
+  min-height: clamp(520px, 70vh, 660px);
+  background: #2b211b;
+  outline: none;
 }
 
-/* Responsive height adjustments */
+.banner-image {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  filter: saturate(.78) contrast(.98) brightness(.88);
+  transform-origin: center;
+  will-change: opacity, transform;
+  animation: banner-image-settle 9s cubic-bezier(.2, .65, .25, 1) both;
+}
+
+.banner-fade-enter-active,
+.banner-fade-leave-active {
+  transition: opacity .85s cubic-bezier(.22, .61, .36, 1);
+}
+.banner-fade-enter-from,
+.banner-fade-leave-to { opacity: 0; }
+.banner-fade-leave-active { z-index: 1; }
+
+.banner-overlay {
+  z-index: 2;
+  background:
+    linear-gradient(90deg, rgb(28 23 19 / 88%) 0%, rgb(34 27 22 / 70%) 34%, rgb(34 27 22 / 34%) 62%, rgb(34 27 22 / 8%) 100%),
+    linear-gradient(0deg, rgb(24 20 17 / 42%) 0%, transparent 42%);
+  pointer-events: none;
+}
+
+.banner-content {
+  position: relative;
+  z-index: 3;
+  animation: banner-copy-in .55s cubic-bezier(.2, .72, .25, 1) both;
+}
+.banner-content h2 {
+  max-width: 780px;
+  color: #fff;
+  font: 500 clamp(42px, 5vw, 74px)/1.04 'Playfair Display', Georgia, serif;
+  letter-spacing: -.04em;
+}
+.banner-content h2 :deep(em) { font-weight: 400; }
+.banner-content p {
+  color: rgb(255 255 255 / 88%);
+  font: 400 clamp(15px, 1.15vw, 17px)/1.75 'Be Vietnam Pro', Arial, sans-serif;
+}
+.banner-eyebrow {
+  display: block;
+  margin-bottom: 1rem;
+  color: #f0b8ad;
+  font: 700 11px/1.4 'Be Vietnam Pro', Arial, sans-serif;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+}
+.banner-primary, .banner-secondary {
+  min-height: 52px;
+  border-radius: 5px;
+  font-family: 'Be Vietnam Pro', Arial, sans-serif;
+  text-decoration: none;
+  transition: color .2s ease, background-color .2s ease, border-color .2s ease, transform .2s ease;
+}
+.banner-primary { border: 1px solid #fff; background: #fff; color: #1c1917; }
+.banner-primary:hover { border-color: #a8372a; background: #a8372a; color: #fff; transform: translateY(-2px); }
+.banner-secondary { border: 1px solid rgb(255 255 255 / 55%); background: rgb(255 255 255 / 4%); color: #fff; }
+.banner-secondary:hover { border-color: #fff; background: rgb(255 255 255 / 13%); transform: translateY(-2px); }
+.banner-stats { display: flex; flex-wrap: wrap; gap: clamp(22px, 4vw, 58px); margin-top: 24px; padding-top: 17px; border-top: 1px solid rgb(255 255 255 / 30%); }
+.banner-stats > div { display: grid; gap: 3px; }
+.banner-stats strong { color: #fff; font: 500 clamp(20px, 2vw, 28px)/1.05 'Playfair Display', Georgia, serif; }
+.banner-stats span { color: rgb(255 255 255 / 76%); font: 700 10px/1.4 'Be Vietnam Pro', Arial, sans-serif; letter-spacing: .1em; }
+
+.banner-arrow {
+  position: absolute;
+  z-index: 20;
+  top: 50%;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  padding: 9px;
+  border: 1px solid rgb(255 255 255 / 26%);
+  border-radius: 50%;
+  color: #fff;
+  background: rgb(28 25 23 / 26%);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background-color .2s ease, border-color .2s ease, scale .2s ease;
+}
+.banner-arrow:hover { border-color: rgb(255 255 255 / 65%); background: rgb(28 25 23 / 58%); scale: 1.05; }
+.banner-arrow:focus-visible, .banner-pagination__dot:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.banner-arrow svg { width: 26px; height: 26px; }
+.banner-arrow--previous { left: clamp(14px, 2vw, 34px); }
+.banner-arrow--next { right: clamp(14px, 2vw, 34px); }
+.banner-pagination { position: absolute; z-index: 20; bottom: 24px; left: 50%; display: flex; gap: 9px; transform: translateX(-50%); }
+.banner-pagination__dot { width: 10px; height: 10px; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / 45%); cursor: pointer; transition: width .25s ease, background-color .25s ease; }
+.banner-pagination__dot.is-active { width: 27px; border-radius: 999px; background: #fff; }
+
+@keyframes banner-image-settle {
+  from { transform: scale(1.045); }
+  to { transform: scale(1); }
+}
+@keyframes banner-copy-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 @media (max-width: 640px) {
-  .banner-container {
-    height: calc(100vh - 60px);
-    min-height: 350px;
-    max-height: 500px;
-  }
+  .banner-container { min-height: 560px; }
+  .banner-image { width: 100%; object-position: 67% 40% !important; }
+  .banner-overlay { background: linear-gradient(90deg, rgb(28 23 19 / 82%) 0%, rgb(34 27 22 / 62%) 58%, rgb(34 27 22 / 24%) 100%), linear-gradient(0deg, rgb(24 20 17 / 48%) 0%, transparent 46%); }
+  .banner-content h2 { max-width: 560px; font-size: clamp(40px, 10vw, 54px); }
+  .banner-content p { max-width: 36rem; font-size: 15px; }
+  .banner-arrow { width: 40px; height: 40px; padding: 7px; }
+  .banner-arrow--previous { left: 9px; }
+  .banner-arrow--next { right: 9px; }
+  .banner-stats { gap: 14px 22px; margin-top: 18px; }
+  .banner-stats span { max-width: 110px; font-size: 9px; }
+  .banner-pagination { bottom: 16px; }
 }
 
-@media (min-width: 641px) and (max-width: 1024px) {
-  .banner-container {
-    height: calc(100vh - 70px);
-    min-height: 400px;
-    max-height: 600px;
-  }
-}
-
-@media (min-width: 1025px) {
-  .banner-container {
-    height: calc(100vh - 80px);
-    min-height: 500px;
-    max-height: 700px;
-  }
+@media (prefers-reduced-motion: reduce) {
+  .banner-image, .banner-content { animation-duration: .01ms; }
+  .banner-fade-enter-active, .banner-fade-leave-active { transition-duration: .01ms; }
 }
 </style>

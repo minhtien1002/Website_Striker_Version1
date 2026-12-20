@@ -77,6 +77,7 @@ export const getStatusDate = (status, invoiceDetail) => {
 // Check if can update to specific status
 export const canUpdateToStatus = (status, invoiceDetail) => {
   if (!invoiceDetail || invoiceDetail.loaiDon === 'Tại quầy') return false; // đơn tại quầy không có bước vận chuyển
+  if (Number(invoiceDetail.trangThai.id) === 4 && Number(status?.id) === 5) return false;
   
   const currentIndex = getOrderStatuses(invoiceDetail).findIndex(s => s.id === invoiceDetail.trangThai.id);
   const statusIndex = getOrderStatuses(invoiceDetail).findIndex(s => s.id === status.id);
@@ -103,6 +104,7 @@ export const getAvailableStatuses = (invoiceDetail) => {
   if ([5, 6, 7, 8].includes(currentStatusId)) {
     return [];
   }
+  if (currentStatusId === 4) return [];
 
   // Chỉ cho chọn các trạng thái ĐỨNG SAU trạng thái hiện tại trong luồng. Bản cũ liệt kê
   // toàn bộ 0..5 trừ trạng thái hiện tại, tức là cho phép chọn cả trạng thái lùi - backend

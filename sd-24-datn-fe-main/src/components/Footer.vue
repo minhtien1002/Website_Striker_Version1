@@ -87,7 +87,7 @@
               </div>
               <div class="contact-details">
                 <span class="contact-label">Địa chỉ</span>
-                <span class="contact-value">268 Lý Thường Kiệt, Q.10, TP.HCM</span>
+                <span class="contact-value">Tòa nhà FPT Polytechnic, Cổng số 2, 13 Trịnh Văn Bô, Xuân Phương, Nam Từ Liêm, Hà Nội</span>
               </div>
             </div>
             <div class="contact-item">
@@ -96,7 +96,7 @@
               </div>
               <div class="contact-details">
                 <span class="contact-label">Điện thoại</span>
-                <span class="contact-value">+84 123 456 789</span>
+                <span class="contact-value">0971502422</span>
               </div>
             </div>
             <div class="contact-item">
@@ -105,7 +105,7 @@
               </div>
               <div class="contact-details">
                 <span class="contact-label">Email</span>
-                <span class="contact-value">contact@striker.vn</span>
+                <span class="contact-value">support@striker.vn</span>
               </div>
             </div>
           </div>
@@ -180,9 +180,13 @@
       }
 
       .footer-logo-img {
-        height: 44px;
-        width: auto;
+        width: 152px;
+        height: 42px;
+        object-fit: cover;
+        object-position: center;
       }
+
+      .footer-logo-img-light { filter: sepia(1) saturate(1.45) hue-rotate(315deg) contrast(1.06); }
 
       .footer-logo-img-dark {
         display: none;

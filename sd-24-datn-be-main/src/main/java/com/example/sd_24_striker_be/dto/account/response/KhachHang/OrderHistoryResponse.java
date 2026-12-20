@@ -19,7 +19,11 @@ public class OrderHistoryResponse {
     private String loaiDon;
     private BigDecimal phiVanChuyen;
     private String ghiChu;
+    private String donViVanChuyen;
     private String maVanDon;
+    private String tenShipper;
+    private String sdtShipper;
+    private String phuongThucThanhToan;
     private List<OrderItemResponse> items;
 
     // Constructors
@@ -93,6 +97,18 @@ public class OrderHistoryResponse {
 
     public String getMaVanDon() { return maVanDon; }
     public void setMaVanDon(String maVanDon) { this.maVanDon = maVanDon; }
+
+    public String getTenShipper() { return tenShipper; }
+    public void setTenShipper(String tenShipper) { this.tenShipper = tenShipper; }
+
+    public String getSdtShipper() { return sdtShipper; }
+    public void setSdtShipper(String sdtShipper) { this.sdtShipper = sdtShipper; }
+
+    public String getPhuongThucThanhToan() { return phuongThucThanhToan; }
+    public void setPhuongThucThanhToan(String phuongThucThanhToan) { this.phuongThucThanhToan = phuongThucThanhToan; }
+
+    public String getDonViVanChuyen() { return donViVanChuyen; }
+    public void setDonViVanChuyen(String donViVanChuyen) { this.donViVanChuyen = donViVanChuyen; }
 
     public List<OrderItemResponse> getItems() { return items; }
     public void setItems(List<OrderItemResponse> items) { this.items = items; }

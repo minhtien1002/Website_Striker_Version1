@@ -325,24 +325,7 @@ export function useSuaKhachHangService() {
 
   // CCCD Scanning
   const scanCCCD = () => {
-    toast.info('Đang khởi động chức năng quét CCCD...')
-    
-    setTimeout(() => {
-      const mockCCCDData = {
-        tenKhachHang: 'Lê Văn Cường',
-        ngaySinh: '1988-12-10',
-        gioiTinh: true,
-        cccd: '456789123456',
-        email: 'levancuong@example.com',
-        diaChiSoNhaTenDuong: '789 Đường DEF',
-        diaChiPhuongXa: 'Phường Đa Kao',
-        diaChiQuanHuyen: 'Quận 1',
-        diaChiTinhThanh: 'TP. Hồ Chí Minh'
-      }
-      
-      Object.assign(customer.value, mockCCCDData)
-      toast.success('Quét CCCD thành công! Thông tin đã được cập nhật.')
-    }, 2000)
+    toast.warning('Chưa tích hợp thiết bị quét CCCD. Vui lòng nhập thông tin từ giấy tờ thật.')
   }
 
   // Go back

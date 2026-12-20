@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router' // Bổ sung useRouter
 import { customerAPI } from '@/api/customerAPI'
 import authService from '@/services/authService.js'
+import { useModalBehavior } from '@/composables/useModalBehavior.js'
 
 const route = useRoute()
 const router = useRouter() // Khởi tạo router để chuyển trang
@@ -16,8 +17,157 @@ const searchCode = ref('')
 // --- BIẾN CHO CHỨC NĂNG MUA LẠI ---
 const isLoadingMuaLai = ref(null) // Lưu ID đơn hàng đang xử lý để hiện loading trên nút
 const toastMessage = ref({ text: '', type: '' }) // Quản lý thông báo (Toast)
+const returnDialogOrder = ref(null)
+useModalBehavior(computed(() => Boolean(returnDialogOrder.value)), () => { returnDialogOrder.value = null })
+const returnOptions = ref(null)
+const returnRequests = ref([])
+const returnDrafts = ref({})
+const returnType = ref('TRA_HANG')
+const returnReason = ref('')
+const returnRefundMethod = ref('CHUYEN_KHOAN')
+const returnProofFiles = ref([])
+const supplementDrafts = ref({})
+const returnLoading = ref(false)
+const returnBusy = ref(false)
+const returnError = ref('')
 
 const isAuthenticated = computed(() => authService.isAuthenticated())
+const returnableLines = computed(() => returnOptions.value?.sanPham || [])
+const selectedReturnCount = computed(() => Object.values(returnDrafts.value).filter(line => line?.selected).length)
+
+const returnLineDraft = (id) => {
+  if (!returnDrafts.value[id]) returnDrafts.value[id] = { selected: false, soLuong: 1, ctspMoiId: '' }
+  return returnDrafts.value[id]
+}
+
+const supplementDraft = (id) => {
+  if (!supplementDrafts.value[id]) supplementDrafts.value[id] = { ghiChu: '', files: [] }
+  return supplementDrafts.value[id]
+}
+
+const onSupplementProofChange = (ticket, event) => {
+  const files = Array.from(event.target.files || [])
+  const remaining = Math.max(0, 5 - (ticket.anhMinhChung?.length || 0))
+  if (files.length > remaining || files.some(file => file.size > 5 * 1024 * 1024 || !['image/png', 'image/jpeg'].includes(file.type))) {
+    returnError.value = `Phiếu còn nhận tối đa ${remaining} ảnh PNG/JPEG, mỗi ảnh không quá 5 MB.`
+    event.target.value = ''
+    supplementDraft(ticket.id).files = []
+    return
+  }
+  returnError.value = ''
+  supplementDraft(ticket.id).files = files
+}
+
+const submitReturnSupplement = async (ticket) => {
+  const draft = supplementDraft(ticket.id)
+  if (draft.ghiChu.trim().length < 5 && draft.files.length === 0) {
+    returnError.value = 'Hãy nhập ít nhất 5 ký tự hoặc chọn ảnh bổ sung.'
+    return
+  }
+  returnBusy.value = true
+  returnError.value = ''
+  try {
+    const anhMinhChung = draft.files.length ? await customerAPI.uploadReturnProof(draft.files) : []
+    await customerAPI.supplementPartialReturnRequest(returnDialogOrder.value.ma, ticket.id, {
+      ghiChu: draft.ghiChu.trim(), anhMinhChung
+    })
+    returnRequests.value = await customerAPI.getReturnRequests(returnDialogOrder.value.ma)
+    returnOptions.value = await customerAPI.getReturnOptions(returnDialogOrder.value.ma)
+    delete supplementDrafts.value[ticket.id]
+    showToast('Đã bổ sung thông tin; yêu cầu được gửi lại cửa hàng kiểm tra.', 'success')
+  } catch (submitError) {
+    returnError.value = submitError.response?.data?.message || submitError.message || 'Không gửi được thông tin bổ sung.'
+  } finally { returnBusy.value = false }
+}
+
+const openReturnDialog = async (order) => {
+  returnDialogOrder.value = order
+  returnOptions.value = null
+  returnRequests.value = []
+  returnDrafts.value = {}
+  returnType.value = 'TRA_HANG'
+  returnReason.value = ''
+  returnRefundMethod.value = 'CHUYEN_KHOAN'
+  returnProofFiles.value = []
+  supplementDrafts.value = {}
+  returnError.value = ''
+  returnLoading.value = true
+  try {
+    const [options, requests] = await Promise.all([
+      customerAPI.getReturnOptions(order.ma), customerAPI.getReturnRequests(order.ma)
+    ])
+    returnOptions.value = options
+    returnRequests.value = Array.isArray(requests) ? requests : []
+  } catch (loadError) {
+    returnError.value = loadError.response?.data?.message || loadError.message || 'Không tải được điều kiện đổi/trả.'
+  } finally { returnLoading.value = false }
+}
+
+const onReturnProofChange = (event) => {
+  const files = Array.from(event.target.files || [])
+  if (files.length > 5 || files.some(file => file.size > 5 * 1024 * 1024 || !['image/png', 'image/jpeg'].includes(file.type))) {
+    returnError.value = 'Chọn tối đa 5 ảnh PNG/JPEG, mỗi ảnh không quá 5 MB.'
+    event.target.value = ''
+    returnProofFiles.value = []
+    return
+  }
+  returnError.value = ''
+  returnProofFiles.value = files
+}
+
+const submitReturnRequest = async () => {
+  if (!returnOptions.value?.duDieuKien) return
+  if (selectedReturnCount.value < 1) returnError.value = 'Chọn ít nhất một sản phẩm.'
+  else if (returnReason.value.trim().length < 5) returnError.value = 'Lý do cần ít nhất 5 ký tự.'
+  else {
+    const chiTiet = Object.entries(returnDrafts.value).filter(([, line]) => line?.selected).map(([id, line]) => ({
+      hoaDonChiTietId: Number(id), soLuong: Number(line.soLuong),
+      ctspMoiId: returnType.value === 'DOI_HANG' ? Number(line.ctspMoiId) || null : null
+    }))
+    if (chiTiet.some(line => !line.soLuong || (returnType.value === 'DOI_HANG' && !line.ctspMoiId))) {
+      returnError.value = 'Kiểm tra số lượng và chọn biến thể mới cho từng sản phẩm đổi.'
+      return
+    }
+    returnBusy.value = true
+    returnError.value = ''
+    try {
+      const anhMinhChung = returnProofFiles.value.length ? await customerAPI.uploadReturnProof(returnProofFiles.value) : []
+      await customerAPI.createPartialReturnRequest(returnDialogOrder.value.ma, {
+        loaiYeuCau: returnType.value, lyDo: returnReason.value.trim(),
+        phuongThucHoanYeuCau: returnRefundMethod.value, chiTiet, anhMinhChung
+      })
+      returnRequests.value = await customerAPI.getReturnRequests(returnDialogOrder.value.ma)
+      returnOptions.value = await customerAPI.getReturnOptions(returnDialogOrder.value.ma)
+      returnDrafts.value = {}
+      returnReason.value = ''
+      returnProofFiles.value = []
+      showToast('Đã gửi yêu cầu đổi/trả. Bạn có thể theo dõi tiến độ bên dưới.', 'success')
+    } catch (submitError) {
+      returnError.value = submitError.response?.data?.message || submitError.message || 'Không gửi được yêu cầu đổi/trả.'
+    } finally { returnBusy.value = false }
+  }
+}
+
+const cancelReturnRequest = async (ticket) => {
+  returnBusy.value = true
+  try {
+    await customerAPI.cancelPartialReturnRequest(ticket.id)
+    returnRequests.value = await customerAPI.getReturnRequests(returnDialogOrder.value.ma)
+    returnOptions.value = await customerAPI.getReturnOptions(returnDialogOrder.value.ma)
+    showToast('Đã hủy yêu cầu đang chờ duyệt.', 'success')
+  } catch (cancelError) {
+    returnError.value = cancelError.response?.data?.message || cancelError.message || 'Không thể hủy yêu cầu.'
+  } finally { returnBusy.value = false }
+}
+
+const returnStatusLabel = (status) => ({ CHO_DUYET: 'Chờ duyệt', CAN_BO_SUNG: 'Cần bổ sung', DA_DUYET: 'Đã duyệt', HOAN_TAT: 'Hoàn tất', TU_CHOI: 'Từ chối', DA_HUY: 'Đã hủy' }[status] || status)
+const returnActionLabel = (action) => ({
+  TAO_YEU_CAU: 'Tạo yêu cầu', KIEM_TRA_HANG: 'Kiểm tra hàng', DUYET_YEU_CAU: 'Đã duyệt',
+  YEU_CAU_BO_SUNG: 'Cửa hàng yêu cầu bổ sung', KHACH_BO_SUNG: 'Bạn đã gửi bổ sung', TU_CHOI_YEU_CAU: 'Từ chối yêu cầu',
+  KHACH_HUY_YEU_CAU: 'Đã hủy yêu cầu', CAP_NHAT_BAN_GIAO: 'Hướng dẫn bàn giao',
+  GHI_NHAN_QUYET_TOAN: 'Ghi nhận quyết toán', HOAN_TAT_YEU_CAU: 'Hoàn tất',
+  'TRẠNG THÁI KHI TRIỂN KHAI NHẬT KÝ': 'Trạng thái ban đầu'
+}[action] || String(action || '').replaceAll('_', ' '))
 
 // Trạng thái đơn khớp với backend (HoaDonStatus).
 const orderStatuses = [
@@ -28,8 +178,7 @@ const orderStatuses = [
   { id: 4, name: 'Đang vận chuyển' },
   { id: 5, name: 'Đã hoàn thành' },
   { id: 6, name: 'Đã hủy' },
-  { id: 9, name: 'Giao thất bại' },
-  { id: 10, name: 'Đã hoàn kho' }
+  { id: 9, name: 'Giao thất bại' }
 ]
 
 const STATUS_TONE = {
@@ -40,6 +189,8 @@ const STATUS_TONE = {
   4: 'ship',
   5: 'done',
   6: 'stop',
+  7: 'work',
+  8: 'stop',
   9: 'stop',
   10: 'stop'
 }
@@ -51,7 +202,7 @@ const FALLBACK_IMAGE =
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
       <rect width="120" height="120" fill="#eef1f5"/>
       <path d="M45 32 L34 38 L38 51 L44 49 L44 88 L76 88 L76 49 L82 51 L86 38 L75 32 L66 36 A10 7 0 0 1 54 36 Z"
-            fill="none" stroke="#ff3b18" stroke-width="3" stroke-linejoin="round"/>
+            fill="none" stroke="#a8372a" stroke-width="3" stroke-linejoin="round"/>
     </svg>
   `)
 
@@ -81,6 +232,8 @@ const getStatusText = (statusId) => {
   const status = orderStatuses.find(s => s.id === statusId)
   if (status) return status.name
   if (statusId === 0) return 'Hóa đơn chờ'
+  if (statusId === 7) return 'Đang xử lý'
+  if (statusId === 8 || statusId === 10) return 'Đã kết thúc'
   return 'Không xác định'
 }
 
@@ -325,6 +478,9 @@ onMounted(() => {
                 </svg>
                 {{ isLoadingMuaLai === order.id ? 'ĐANG XỬ LÝ...' : 'MUA LẠI' }}
               </button>
+              <button v-if="order.trangThai === 5 && !['tai quay', 'tai_quay', 'pos'].includes(String(order.loaiDon || '').toLowerCase())" class="st-btn st-btn--action st-btn--return" type="button" @click="openReturnDialog(order)">
+                YÊU CẦU ĐỔI / TRẢ
+              </button>
               <button class="st-btn st-btn--action st-btn--support">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="margin-right: 6px;">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path>
@@ -337,19 +493,77 @@ onMounted(() => {
         </div>
       </template>
     </div>
+
+    <Transition name="store-modal">
+    <div v-if="returnDialogOrder" class="return-modal-backdrop" @click.self="returnDialogOrder = null">
+      <section class="return-modal" role="dialog" aria-modal="true" :aria-label="`Đổi trả đơn ${returnDialogOrder.ma}`">
+        <header class="return-modal__head"><div><span>ĐỔI / TRẢ TỪNG MÓN</span><h2>Đơn {{ returnDialogOrder.ma }}</h2></div><button type="button" aria-label="Đóng" @click="returnDialogOrder = null">×</button></header>
+        <div v-if="returnLoading" class="return-modal__state">Đang kiểm tra điều kiện đổi/trả…</div>
+        <p v-else-if="returnError && !returnOptions" class="return-modal__error">{{ returnError }}</p>
+        <template v-else-if="returnOptions">
+          <p v-if="!returnOptions.duDieuKien" class="return-modal__warning">{{ returnOptions.lyDoKhongDuDieuKien }}</p>
+          <p class="return-modal__hint">Hạn đổi/trả: {{ returnOptions.hanDoiTra ? formatDate(returnOptions.hanDoiTra) : 'Không xác định' }}. Không áp dụng cho đồ bơi và phụ kiện; phí vận chuyển không được hoàn.</p>
+          <div class="return-modal__lines">
+            <article v-for="item in returnableLines" :key="item.hoaDonChiTietId" class="return-modal__line">
+              <label><input v-model="returnLineDraft(item.hoaDonChiTietId).selected" type="checkbox" :disabled="!returnOptions.duDieuKien || item.loaiTru || item.soLuongConDuocTra < 1"/><span>{{ item.tenSanPham }}<small>{{ item.mauSac }} / {{ item.kichCo }} · Còn có thể đổi/trả {{ item.soLuongConDuocTra }} / {{ item.soLuongMua }}</small></span></label>
+              <div v-if="returnLineDraft(item.hoaDonChiTietId).selected" class="return-modal__line-fields">
+                <label>Số lượng<input v-model.number="returnLineDraft(item.hoaDonChiTietId).soLuong" type="number" min="1" :max="item.soLuongConDuocTra"/></label>
+                <label v-if="returnType === 'DOI_HANG'">Màu / size đổi<select v-model="returnLineDraft(item.hoaDonChiTietId).ctspMoiId"><option value="">Chọn biến thể</option><option v-for="variant in item.cacBienTheDoi" :key="variant.id" :value="variant.id" :disabled="Number(variant.tonKho) < Number(returnLineDraft(item.hoaDonChiTietId).soLuong)">{{ variant.mauSac }} / {{ variant.kichCo }} · còn {{ variant.tonKho }}</option></select></label>
+              </div>
+              <small v-if="item.loaiTru" class="return-modal__excluded">Không áp dụng đổi/trả</small>
+            </article>
+          </div>
+          <div class="return-modal__form">
+            <label>Hình thức<select v-model="returnType"><option value="TRA_HANG">Trả hàng · hoàn tiền</option><option value="DOI_HANG">Đổi màu / size</option></select></label>
+            <label>Lý do<textarea v-model="returnReason" rows="2" placeholder="Nêu rõ lý do đổi/trả"></textarea></label>
+            <label>Phương thức mong muốn nhận tiền hoàn<select v-model="returnRefundMethod"><option value="CHUYEN_KHOAN">Chuyển khoản</option><option value="TIEN_MAT">Tiền mặt tại cửa hàng</option><option value="THE">Thẻ</option><option value="VNPAY">VNPay</option></select><small>Đây là lựa chọn ưu tiên; cửa hàng sẽ xác nhận phương thức thực tế khi xử lý.</small></label>
+            <label>Ảnh minh chứng · bắt buộc, PNG/JPEG, tối đa 5 ảnh · 5 MB/ảnh<input type="file" accept="image/png,image/jpeg" multiple @change="onReturnProofChange"/></label>
+            <span v-if="returnProofFiles.length" class="return-modal__hint">Đã chọn {{ returnProofFiles.length }} ảnh.</span>
+            <p v-if="returnError" class="return-modal__error">{{ returnError }}</p>
+            <button type="button" class="st-btn st-btn--primary" :disabled="returnBusy || !returnOptions.duDieuKien || returnProofFiles.length === 0" @click="submitReturnRequest">{{ returnBusy ? 'ĐANG GỬI…' : `GỬI YÊU CẦU (${selectedReturnCount} món)` }}</button>
+          </div>
+          <section class="return-progress">
+            <h3>Tiến độ yêu cầu</h3>
+            <p v-if="returnRequests.length === 0" class="return-modal__hint">Chưa có phiếu đổi/trả nào cho đơn này.</p>
+            <article v-for="ticket in returnRequests" :key="ticket.id" class="return-progress__ticket">
+              <div class="return-progress__summary">
+                <strong>{{ ticket.ma }} · {{ returnStatusLabel(ticket.trangThai) }}</strong>
+                <small>{{ ticket.loaiYeuCau === 'DOI_HANG' ? 'Đổi hàng' : 'Trả hàng' }} · {{ formatDate(ticket.ngayTao) }} · {{ ticket.chiTiet?.length || 0 }} dòng</small>
+                <small v-if="ticket.phuongThucHoanYeuCau">Ưu tiên nhận hoàn: {{ { CHUYEN_KHOAN: 'Chuyển khoản', TIEN_MAT: 'Tiền mặt', THE: 'Thẻ', VNPAY: 'VNPay' }[ticket.phuongThucHoanYeuCau] || ticket.phuongThucHoanYeuCau }}</small>
+                <p v-if="ticket.huongDanBanGiao" class="return-progress__handoff"><strong>Hướng dẫn bàn giao:</strong> {{ ticket.huongDanBanGiao }}</p>
+                <ol v-if="ticket.lichSu?.length" class="return-progress__timeline">
+                  <li v-for="event in ticket.lichSu" :key="event.id"><span>{{ formatDate(event.thoiGian, true) }}</span><div><strong>{{ returnActionLabel(event.hanhDong) }}</strong><small>{{ event.noiDungKhachHang }}</small></div></li>
+                </ol>
+              </div>
+              <div class="return-progress__actions">
+                <button v-if="['CHO_DUYET', 'CAN_BO_SUNG'].includes(ticket.trangThai)" type="button" :disabled="returnBusy" @click="cancelReturnRequest(ticket)">Hủy yêu cầu</button>
+                <section v-if="ticket.trangThai === 'CAN_BO_SUNG'" class="return-progress__supplement">
+                  <strong>Cửa hàng cần bạn bổ sung thông tin</strong>
+                  <textarea v-model="supplementDraft(ticket.id).ghiChu" rows="2" placeholder="Bổ sung mô tả (không bắt buộc nếu có ảnh)"></textarea>
+                  <label>Ảnh bổ sung (còn tối đa {{ Math.max(0, 5 - (ticket.anhMinhChung?.length || 0)) }} ảnh)<input type="file" accept="image/png,image/jpeg" multiple :disabled="ticket.anhMinhChung?.length >= 5" @change="onSupplementProofChange(ticket, $event)"/></label>
+                  <small v-if="supplementDraft(ticket.id).files.length">Đã chọn {{ supplementDraft(ticket.id).files.length }} ảnh.</small>
+                  <button type="button" :disabled="returnBusy" @click="submitReturnSupplement(ticket)">Gửi bổ sung để cửa hàng kiểm tra</button>
+                </section>
+              </div>
+            </article>
+          </section>
+        </template>
+      </section>
+    </div>
+    </Transition>
   </div>
 </template>
 
 <style scoped>
 .st-page {
-  --ink: #10141a;
-  --strike: #ff3b18;
-  --cobalt: #1b3bff;
+  --ink: #1c1917;
+  --strike: #a8372a;
+  --cobalt: #a8372a;
   --chalk: #ffffff;
-  --mist: #eef1f5;
-  --line: #dde3ea;
-  --steel: #8c98a8;
-  --slate: #4a5563;
+  --mist: #f5f5f4;
+  --line: #e7e5e4;
+  --steel: #78716c;
+  --slate: #57534e;
   --done: #0f7a3d;
   --work: #b45309;
   --ship: #1b3bff;
@@ -373,14 +587,14 @@ onMounted(() => {
   padding: 12px 20px;
   border-radius: 4px;
   color: #fff;
-  font-family: 'Nunito', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 600;
   font-size: 0.95rem;
   z-index: 9999;
   box-shadow: 0 4px 12px rgba(0,0,0,0.15);
 }
 .st-toast--success { background-color: #0f7a3d; }
-.st-toast--error { background-color: #ff3b18; }
+.st-toast--error { background-color: #a8372a; }
 
 /* Hiệu ứng Toast */
 .fade-enter-active, .fade-leave-active { transition: opacity 0.3s ease, transform 0.3s ease; }
@@ -400,7 +614,7 @@ onMounted(() => {
   top: 50%;
   right: 3rem;
   transform: translateY(-50%);
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: clamp(7rem, 16vw, 13rem);
   line-height: 0.8;
@@ -425,7 +639,7 @@ onMounted(() => {
   align-items: center;
   gap: 0.75rem;
   margin-bottom: 0.8rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.85rem;
   letter-spacing: 0.22em;
@@ -440,24 +654,24 @@ onMounted(() => {
 }
 
 .st-display {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
-  font-weight: 800;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 600;
   font-size: clamp(2.25rem, 5vw, 3.5rem);
-  line-height: 0.95;
+  line-height: 1.05;
   text-transform: uppercase;
   color: var(--chalk);
   margin: 0 0 0.6rem;
 }
 
 .st-lead {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 1rem;
   color: var(--steel);
   margin: 0;
 }
 
 .st-refresh {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.9rem;
   letter-spacing: 0.12em;
@@ -503,7 +717,7 @@ onMounted(() => {
 
 .st-input {
   width: 100%;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.92rem;
   color: var(--ink);
   background: var(--chalk);
@@ -527,7 +741,7 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.88rem;
   letter-spacing: 0.08em;
@@ -558,11 +772,11 @@ onMounted(() => {
 
 /* Thông báo lỗi */
 .st-alert {
-  background: #fff1ee;
+  background: #f8efec;
   border-left: 4px solid var(--strike);
   padding: 0.9rem 1.1rem;
   margin-bottom: 1.25rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.92rem;
   color: #9a2410;
 }
@@ -574,7 +788,7 @@ onMounted(() => {
   align-items: center;
   gap: 1rem;
   padding: 4.5rem 1rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   color: var(--slate);
 }
 
@@ -616,7 +830,7 @@ onMounted(() => {
 }
 
 .st-order__code {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 1.3rem;
   letter-spacing: 0.04em;
@@ -625,7 +839,7 @@ onMounted(() => {
 }
 
 .st-order__date {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.85rem;
   color: var(--steel);
   margin: 0;
@@ -634,7 +848,7 @@ onMounted(() => {
 /* Nhãn trạng thái */
 .st-status {
   display: inline-block;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.75rem;
   letter-spacing: 0.12em;
@@ -678,7 +892,7 @@ onMounted(() => {
 .st-item__info { flex: 1; min-width: 0; }
 
 .st-item__name {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 600;
   font-size: 0.95rem;
   color: var(--ink);
@@ -686,7 +900,7 @@ onMounted(() => {
 }
 
 .st-item__variant {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 600;
   font-size: 0.8rem;
   letter-spacing: 0.08em;
@@ -696,14 +910,14 @@ onMounted(() => {
 }
 
 .st-item__qty {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.82rem;
   color: var(--slate);
   margin: 0;
 }
 
 .st-item__price {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 1.05rem;
   color: var(--ink);
@@ -721,7 +935,7 @@ onMounted(() => {
 }
 
 .st-order__addr {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.85rem;
   color: var(--slate);
   margin: 0;
@@ -735,7 +949,7 @@ onMounted(() => {
   align-items: baseline;
   gap: 0.6rem;
   margin: 0;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.85rem;
   letter-spacing: 0.12em;
@@ -773,6 +987,53 @@ onMounted(() => {
   border: 1px solid var(--line);
   color: var(--ink);
 }
+.st-btn--return { border: 1px solid var(--strike); background: #fff; color: var(--strike); }
+.return-modal-backdrop { position:fixed; inset:0; z-index:10000; display:grid; place-items:center; padding:20px; background:rgb(28 25 23 / 55%); }
+.return-modal { width:min(760px,100%); max-height:min(90vh,900px); overflow:auto; padding:22px; border-radius:14px; background:#fff; color:#1c1917; box-shadow:0 24px 80px rgb(0 0 0 / 28%); }
+.return-modal__head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding-bottom:14px; border-bottom:1px solid #e7e5e4; }
+.return-modal__head span { color:#a8372a; font-size:.72rem; font-weight:800; letter-spacing:.14em; }
+.return-modal__head h2 { margin:4px 0 0; font:600 1.45rem/1.2 'Playfair Display',Georgia,serif; }
+.return-modal__head button { width:36px; height:36px; border:0; border-radius:50%; background:#f5f5f4; font-size:1.5rem; }
+.return-modal__state,.return-modal__hint { color:#78716c; font-size:.88rem; }
+.return-modal__warning,.return-modal__error { padding:10px 12px; border-radius:8px; background:#fff4f2; color:#a8372a; }
+.return-modal__lines { display:grid; gap:8px; margin:14px 0; }
+.return-modal__line { display:grid; gap:9px; padding:12px; border:1px solid #e7e5e4; border-radius:9px; }
+.return-modal__line>label { display:flex; align-items:flex-start; gap:10px; }
+.return-modal__line input[type=checkbox] { width:17px; height:17px; margin-top:3px; accent-color:#a8372a; }
+.return-modal__line label span { display:grid; gap:4px; font-weight:650; }
+.return-modal__line small { color:#78716c; font-weight:400; }
+.return-modal__line-fields { display:flex; flex-wrap:wrap; gap:10px; padding-left:27px; }
+.return-modal__line-fields label,.return-modal__form label { display:grid; gap:4px; color:#57534e; font-size:.82rem; }
+.return-modal__line-fields input,.return-modal__line-fields select,.return-modal__form select,.return-modal__form textarea,.return-modal__form input[type=file] { min-width:0; padding:9px 10px; border:1px solid #d6d3d1; border-radius:7px; background:white; color:#292524; font:inherit; }
+.return-modal__line-fields input { width:100px; }
+.return-modal__excluded { margin-left:27px; color:#a8372a; }
+.return-modal__form { display:grid; gap:10px; padding:14px; border-radius:10px; background:#faf9f7; }
+.return-modal__form .st-btn { justify-self:end; }
+.return-progress { margin-top:18px; }
+.return-progress h3 { margin:0 0 9px; font:600 1.1rem/1.3 'Playfair Display',Georgia,serif; }
+.return-progress__ticket { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 0; border-top:1px solid #e7e5e4; }
+.return-progress__ticket>div { display:grid; gap:3px; }
+.return-progress__ticket small { color:#78716c; }
+.return-progress__ticket button { border:0; background:none; color:#a8372a; font-weight:700; }
+.return-progress__summary { min-width:0; flex:1; }
+.return-progress__handoff { margin:8px 0; padding:9px 11px; border-left:3px solid #a8372a; border-radius:5px; background:#faf4f2; color:#57534e; font-size:.88rem; }
+.return-progress__timeline { display:grid; gap:8px; margin:8px 0; padding:0 0 0 10px; list-style:none; }
+.return-progress__timeline li { display:grid; grid-template-columns:125px 1fr; gap:8px; color:#78716c; font-size:.78rem; }
+.return-progress__timeline li>div { display:grid; gap:2px; }
+.return-progress__timeline li strong { color:#292524; }
+.return-progress__timeline li small { color:#57534e; line-height:1.45; }
+.return-progress__actions { min-width:min(300px,100%); }
+.return-progress__supplement { display:grid; gap:8px; margin-top:8px; padding:12px; border:1px solid #ead8ae; border-radius:9px; background:#fffaf0; }
+.return-progress__supplement textarea,.return-progress__supplement input { width:100%; min-width:0; padding:9px 10px; border:1px solid #d6d3d1; border-radius:7px; background:#fff; font:inherit; }
+.return-progress__supplement label { display:grid; gap:5px; color:#57534e; font-size:.82rem; }
+.return-progress__supplement button { justify-self:start; padding:8px 10px; border-radius:7px; background:#1c1917; color:#fff; }
+@media (max-width: 620px) {
+  .return-modal-backdrop { padding:8px; }
+  .return-modal { max-height:94vh; padding:16px; }
+  .return-progress__ticket { align-items:flex-start; flex-direction:column; }
+  .return-progress__actions { width:100%; }
+  .return-progress__timeline li { grid-template-columns:1fr; gap:1px; }
+}
 
 .st-btn--support:hover {
   background: var(--mist);
@@ -788,7 +1049,7 @@ onMounted(() => {
 }
 
 .st-empty__title {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 1.6rem;
   text-transform: uppercase;
@@ -797,7 +1058,7 @@ onMounted(() => {
 }
 
 .st-empty__hint {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   color: var(--slate);
   margin: 0 0 1.5rem;
   max-width: 26rem;
@@ -817,7 +1078,7 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.95rem;
   letter-spacing: 0.1em;

@@ -5,6 +5,7 @@
       :items="breadcrumbItems"
       :show-page-info="true"
       page-title="Chỉnh Sửa Nhân Viên"
+      page-title-accent="Nhân Viên"
       page-description="Cập nhật thông tin nhân viên trong hệ thống"
       page-icon="solar:settings-bold-duotone"
       :page-stats="pageStats"
@@ -454,7 +455,7 @@ const loadEmployeeData = async () => {
         provinceCode: employeeData.provinceCode || null,
         districtCode: employeeData.districtCode || null,
         wardCode: employeeData.wardCode || null,
-        trangThai: employeeData.deletedTrangThai !== undefined ? employeeData.deletedTrangThai : true
+        trangThai: employeeData.deleted === true
       }
       
       console.log('Mapped employee data:', employee.value)
@@ -689,28 +690,7 @@ const submitForm = async () => {
 
 // CCCD Scanning
 const scanCCCD = () => {
-  // Simulate CCCD scanning functionality
-  toast.info('Đang khởi động chức năng quét CCCD...')
-  
-  // Here you would integrate with actual CCCD scanning API/library
-  // For now, we'll simulate the process
-  setTimeout(() => {
-    // Simulated CCCD data
-    const mockCCCDData = {
-      tenNhanVien: 'Nguyễn Văn An',
-      ngaySinh: '1990-05-15',
-      gioiTinh: true,
-      cccd: '123456789012',
-      diaChiSoNhaTenDuong: '123 Đường ABC',
-      diaChiPhuongXa: 'Phường Tân Bình',
-      diaChiQuanHuyen: 'Quận 1',
-      diaChiTinhThanh: 'TP. Hồ Chí Minh'
-    }
-    
-    // Fill form with scanned data
-    Object.assign(employee.value, mockCCCDData)
-    toast.success('Quét CCCD thành công! Thông tin đã được cập nhật.')
-  }, 2000)
+  toast.warning('Chưa tích hợp thiết bị quét CCCD. Vui lòng nhập thông tin từ giấy tờ thật.')
 }
 
 // Address selection functions
@@ -766,7 +746,7 @@ onMounted(() => {
 /* ===== GENERAL STYLES ===== */
 .employee-edit-container {
   min-height: 100vh;
-  font-family: 'Nunito', 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 /* ===== MAIN CONTENT ===== */

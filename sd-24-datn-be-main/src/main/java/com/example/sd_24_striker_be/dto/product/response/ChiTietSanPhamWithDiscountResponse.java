@@ -27,6 +27,8 @@ public class ChiTietSanPhamWithDiscountResponse {
 
     private Integer idMauSac;
     private String tenMauSac;
+    private String maMauSac;
+    private String maMauSacHex;
     private Integer idKichCo;
     private String tenKichCo;
 
@@ -54,6 +56,8 @@ public class ChiTietSanPhamWithDiscountResponse {
         if (ct.getIdMauSac() != null) {
             r.idMauSac = ct.getIdMauSac().getId();
             r.tenMauSac = ct.getIdMauSac().getTenMauSac();
+            r.maMauSac = ct.getIdMauSac().getMaMauSac();
+            r.maMauSacHex = ct.getIdMauSac().getMaMauSacHex();
         }
         if (ct.getIdKichCo() != null) {
             r.idKichCo = ct.getIdKichCo().getId();

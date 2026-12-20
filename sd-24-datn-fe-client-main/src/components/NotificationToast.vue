@@ -232,19 +232,13 @@ onMounted(() => {
 
 /* Transitions */
 .toast-enter-active,
-.toast-leave-active {
-  transition: all 0.3s ease;
-}
-
-.toast-enter-from {
-  opacity: 0;
-  transform: translateY(-20px) scale(0.95);
-}
-
-.toast-leave-to {
-  opacity: 0;
-  transform: translateY(-10px) scale(0.95);
-}
+.toast-leave-active { transition: opacity 180ms ease; }
+.toast-enter-active .toast-content,
+.toast-leave-active .toast-content { transition: opacity 180ms cubic-bezier(.2, .7, .2, 1), transform 180ms cubic-bezier(.2, .7, .2, 1); }
+.toast-enter-from,
+.toast-leave-to { opacity: 0; }
+.toast-enter-from .toast-content { opacity: 0; transform: translate3d(0, -8px, 0) scale(.99); }
+.toast-leave-to .toast-content { opacity: 0; transform: translate3d(0, -5px, 0) scale(.99); }
 
 /* Responsive */
 @media (max-width: 640px) {

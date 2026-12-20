@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-const API_BASE_URL = 'http://localhost:8080/api/khach-hang'
+const API_BASE_URL = 'http://localhost:8085/api/khach-hang'
 
 const khachHangAPI = {
   // Get all active customers without pagination (for dropdowns)

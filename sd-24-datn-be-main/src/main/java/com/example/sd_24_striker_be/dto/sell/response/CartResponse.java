@@ -20,6 +20,7 @@ public class CartResponse {
     private String tenKhachHang;
     private Integer idHoaDon;
     private String maHoaDon;
+    private Short trangThaiHoaDon;
     private BigDecimal tongTien;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

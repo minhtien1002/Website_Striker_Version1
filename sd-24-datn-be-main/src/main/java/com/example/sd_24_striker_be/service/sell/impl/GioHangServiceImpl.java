@@ -18,6 +18,8 @@ import com.example.sd_24_striker_be.service.sell.GioHangService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -42,6 +44,9 @@ public class GioHangServiceImpl implements GioHangService {
 
     @Autowired
     private ChiTietSanPhamService chiTietSanPhamService;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @Override
     public CartResponse getOrCreateCartByInvoiceId(Integer hoaDonId) {
@@ -68,6 +73,7 @@ public class GioHangServiceImpl implements GioHangService {
 
     @Override
     public CartItemResponse addProductToCart(Integer hoaDonId, AddToCartRequest request) {
+        requirePendingInvoice(hoaDonId);
         // Get or create cart
         GioHang cart = gioHangRepository.findByHoaDonId(hoaDonId)
             .orElseGet(() -> {
@@ -95,11 +101,6 @@ public class GioHangServiceImpl implements GioHangService {
             throw new IllegalArgumentException("Số lượng phải lớn hơn 0");
         }
 
-        // Check stock availability
-        if (chiTietSanPham.getSoLuongTonKho() < request.getSoLuong()) {
-            throw new IllegalArgumentException("Không đủ hàng trong kho. Còn lại: " + chiTietSanPham.getSoLuongTonKho());
-        }
-
         // Giá lấy từ server (giá bán + đợt giảm giá đang chạy), KHÔNG dùng request.getGia()
         BigDecimal gia = chiTietSanPhamService.getEffectivePrice(chiTietSanPham);
 
@@ -113,11 +114,6 @@ public class GioHangServiceImpl implements GioHangService {
             cartItem = existingItem.get();
             int newQuantity = cartItem.getSoLuong() + request.getSoLuong();
             
-            // Check total quantity against stock
-            if (chiTietSanPham.getSoLuongTonKho() < newQuantity) {
-                throw new IllegalArgumentException("Không đủ hàng trong kho. Còn lại: " + chiTietSanPham.getSoLuongTonKho());
-            }
-            
             cartItem.setSoLuong(newQuantity);
             cartItem.setGia(gia);
         } else {
@@ -130,11 +126,7 @@ public class GioHangServiceImpl implements GioHangService {
                 .build();
         }
 
-        // KHÔNG trừ tồn kho ở đây. Giỏ hàng chỉ là bản nháp; tồn kho được trừ đúng một lần
-        // tại bước chốt đơn (HoaDonServiceImpl.deductStockForHoaDon) - khi bán tại quầy là
-        // lúc thanh toán, khi bán online là lúc admin bấm "Đã xác nhận". Bản cũ trừ ngay tại
-        // đây khiến tồn kho tụt xuống dù đơn chưa chắc thành công, và còn bị trừ chồng lần
-        // nữa ở bước thanh toán online.
+        reserveStock(chiTietSanPham, request.getSoLuong());
         GioHangChiTiet savedItem = gioHangChiTietRepository.save(cartItem);
         
         // Update cart total
@@ -145,6 +137,7 @@ public class GioHangServiceImpl implements GioHangService {
 
     @Override
     public CartItemResponse updateCartItem(Integer hoaDonId, Integer cartItemId, UpdateCartItemRequest request) {
+        requirePendingInvoice(hoaDonId);
         // Verify cart exists for this invoice
         GioHang cart = gioHangRepository.findByHoaDonId(hoaDonId)
             .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy giỏ hàng cho hóa đơn ID: " + hoaDonId));
@@ -165,11 +158,9 @@ public class GioHangServiceImpl implements GioHangService {
         }
         int newQuantity = request.getSoLuong();
 
-        // Giỏ hàng không giữ chỗ tồn kho nữa (xem addProductToCart), nên phải đối chiếu
-        // TỔNG số lượng mới với tồn kho thực tế, không phải phần chênh lệch như bản cũ.
-        if (chiTietSanPham.getSoLuongTonKho() < newQuantity) {
-            throw new IllegalArgumentException("Không đủ hàng trong kho. Còn lại: " + chiTietSanPham.getSoLuongTonKho());
-        }
+        int delta = newQuantity - cartItem.getSoLuong();
+        if (delta > 0) reserveStock(chiTietSanPham, delta);
+        if (delta < 0) releaseStock(chiTietSanPham, -delta);
 
         // Update quantity
         cartItem.setSoLuong(newQuantity);
@@ -183,6 +174,7 @@ public class GioHangServiceImpl implements GioHangService {
 
     @Override
     public void removeCartItem(Integer hoaDonId, Integer cartItemId) {
+        requirePendingInvoice(hoaDonId);
         // Verify cart exists for this invoice
         GioHang cart = gioHangRepository.findByHoaDonId(hoaDonId)
             .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy giỏ hàng cho hóa đơn ID: " + hoaDonId));
@@ -196,7 +188,7 @@ public class GioHangServiceImpl implements GioHangService {
             throw new IllegalArgumentException("Sản phẩm không thuộc giỏ hàng này");
         }
 
-        // Không cộng trả tồn kho: giỏ hàng chưa từng trừ kho (xem addProductToCart).
+        releaseStock(cartItem.getIdChiTietSp(), cartItem.getSoLuong());
         gioHangChiTietRepository.delete(cartItem);
         
         // Update cart total
@@ -205,10 +197,13 @@ public class GioHangServiceImpl implements GioHangService {
 
     @Override
     public void clearCart(Integer hoaDonId) {
+        requirePendingInvoice(hoaDonId);
         GioHang cart = gioHangRepository.findByHoaDonId(hoaDonId)
             .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy giỏ hàng cho hóa đơn ID: " + hoaDonId));
 
-        // Không cộng trả tồn kho: giỏ hàng chưa từng trừ kho (xem addProductToCart).
+        for (GioHangChiTiet item : gioHangChiTietRepository.findByGioHangId(cart.getId())) {
+            releaseStock(item.getIdChiTietSp(), item.getSoLuong());
+        }
         gioHangChiTietRepository.deleteByGioHangId(cart.getId());
         
         // Reset cart total
@@ -239,6 +234,12 @@ public class GioHangServiceImpl implements GioHangService {
 
     private CartResponse mapToCartResponse(GioHang cart) {
         List<GioHangChiTiet> items = gioHangChiTietRepository.findByGioHangId(cart.getId());
+        List<CartItemResponse> itemResponses = items.stream()
+            .map(this::mapToCartItemResponse)
+            .collect(Collectors.toList());
+        BigDecimal currentTotal = itemResponses.stream()
+            .map(CartItemResponse::getThanhTien)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
         
         return CartResponse.builder()
             .id(cart.getId())
@@ -246,16 +247,17 @@ public class GioHangServiceImpl implements GioHangService {
             .tenKhachHang(cart.getIdKhachHang() != null ? cart.getIdKhachHang().getTen() : null)
             .idHoaDon(cart.getIdHoaDon().getId())
             .maHoaDon(cart.getIdHoaDon().getMa())
-            .tongTien(cart.getTongTien())
+            .tongTien(currentTotal)
             .createdAt(cart.getCreatedAt())
             .updatedAt(cart.getUpdatedAt())
-            .items(items.stream().map(this::mapToCartItemResponse).collect(Collectors.toList()))
+            .items(itemResponses)
             .totalItems(items.size())
             .build();
     }
 
     private CartItemResponse mapToCartItemResponse(GioHangChiTiet item) {
         ChiTietSanPham chiTiet = item.getIdChiTietSp();
+        BigDecimal currentPrice = chiTietSanPhamService.getEffectivePrice(chiTiet);
 
         // Per-variant image (chiTiet.idAnhSanPham) is optional and usually null;
         // fall back to the product's default image (idSanPham.idAnhSanPham) in that case.
@@ -277,11 +279,33 @@ public class GioHangServiceImpl implements GioHangService {
             .tenDanhMuc(chiTiet.getIdSanPham().getIdDanhMuc().getTenDanhMuc())
             .urlAnhSanPham(urlAnh)
             .soLuong(item.getSoLuong())
-            .gia(item.getGia())
-            .thanhTien(item.getThanhTien())
-            .soLuongTonKho(chiTiet.getSoLuongTonKho())
+            .gia(currentPrice)
+            .thanhTien(currentPrice.multiply(BigDecimal.valueOf(item.getSoLuong())))
+            .soLuongTonKho(chiTiet.getSoLuongTonKho() + item.getSoLuong())
             .createdAt(item.getCreatedAt())
             .build();
+    }
+
+    private void requirePendingInvoice(Integer hoaDonId) {
+        HoaDon invoice = hoaDonRepository.findById(hoaDonId)
+            .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hóa đơn với ID: " + hoaDonId));
+        if (invoice.getTrangThai() == null || invoice.getTrangThai() != 0) {
+            throw new IllegalArgumentException("Chỉ có thể sửa giỏ hàng của hóa đơn chờ");
+        }
+    }
+
+    private void reserveStock(ChiTietSanPham variant, int quantity) {
+        if (chiTietSanPhamRepository.reserveStockIfAvailable(variant.getId(), quantity) != 1) {
+            throw new IllegalArgumentException("Không đủ hàng trong kho. Còn lại: " + variant.getSoLuongTonKho());
+        }
+        entityManager.refresh(variant);
+    }
+
+    private void releaseStock(ChiTietSanPham variant, int quantity) {
+        if (chiTietSanPhamRepository.releaseReservedStock(variant.getId(), quantity) != 1) {
+            throw new IllegalStateException("Không thể trả tồn kho cho biến thể " + variant.getId());
+        }
+        entityManager.refresh(variant);
     }
 
     @Override

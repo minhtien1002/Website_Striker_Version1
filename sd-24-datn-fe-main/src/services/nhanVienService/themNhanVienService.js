@@ -190,7 +190,7 @@ export function useThemNhanVienService() {
 
     loading.value = true
     try {
-      console.log('Frontend employee data:', employee.value)
+      // Không ghi dữ liệu cá nhân hoặc mật khẩu ra console.
       console.log('Selected address:', {
         province: selectedProvince.value,
         district: selectedDistrict.value,
@@ -214,11 +214,11 @@ export function useThemNhanVienService() {
         tenDangNhap: null,
         email: employee.value.email,
         soDienThoai: employee.value.soDienThoai,
-        matKhau: '123456', // Default password
+        matKhau: employee.value.matKhau,
         idQuyenHan: 2 // Default role ID for employee
       }
 
-      console.log('Backend data to send:', backendData)
+      // Không ghi mật khẩu ra console.
 
       // Call API directly
       const response = await nhanVienAPI.createNhanVien(backendData)
@@ -266,24 +266,7 @@ export function useThemNhanVienService() {
 
   // CCCD Scanning
   const scanCCCD = () => {
-    toast.info('Đang khởi động chức năng quét CCCD...')
-    
-    setTimeout(() => {
-      const mockCCCDData = {
-        tenNhanVien: 'Nguyễn Văn An',
-        ngaySinh: '1990-05-15',
-        gioiTinh: true,
-        cccd: '123456789012',
-        email: 'nguyenvanan@example.com',
-        diaChiSoNhaTenDuong: '123 Đường ABC',
-        diaChiPhuongXa: 'Phường Tân Bình',
-        diaChiQuanHuyen: 'Quận 1',
-        diaChiTinhThanh: 'TP. Hồ Chí Minh'
-      }
-      
-      Object.assign(employee.value, mockCCCDData)
-      toast.success('Quét CCCD thành công! Thông tin đã được điền tự động.')
-    }, 2000)
+    toast.warning('Chưa tích hợp thiết bị quét CCCD. Vui lòng nhập thông tin từ giấy tờ thật.')
   }
 
   // Go back

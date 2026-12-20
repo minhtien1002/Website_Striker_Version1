@@ -29,6 +29,8 @@ export const nhanVienConfig = {
     ngaySinh: '',
     gioiTinh: true,
     soDienThoai: '',
+    email: '',
+    matKhau: '',
     cccd: '',
     diaChiSoNhaTenDuong: '',
     diaChiPhuongXa: '',
@@ -76,7 +78,7 @@ export const getBreadcrumbActions = (callbacks) => [
   },
   {
     label: 'Xuất Excel',
-    type: 'primary',
+    type: 'default',
     handler: callbacks.exportToExcel
   },
   {

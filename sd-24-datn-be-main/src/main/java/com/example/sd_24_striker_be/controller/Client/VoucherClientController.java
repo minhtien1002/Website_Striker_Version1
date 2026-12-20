@@ -1,6 +1,8 @@
 package com.example.sd_24_striker_be.controller.Client;
 
 import com.example.sd_24_striker_be.modal.sale.PhieuGiamGia;
+import com.example.sd_24_striker_be.repository.account.KhachHang.KhachHangRepository;
+import com.example.sd_24_striker_be.service.auth.CustomerSessionService;
 import com.example.sd_24_striker_be.service.sale.impl.PhieuGiamGia.PhieuGiamGiaServices;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +19,37 @@ public class VoucherClientController {
 
     @Autowired
     private PhieuGiamGiaServices phieuGiamGiaService;
+
+    @Autowired
+    private CustomerSessionService customerSessionService;
+
+    @Autowired
+    private KhachHangRepository khachHangRepository;
+
+    /**
+     * Checkout quote. The customer ID is resolved from the server-side customer session,
+     * never trusted from a query parameter; guests only see public vouchers.
+     */
+    @GetMapping("/checkout-available")
+    public ResponseEntity<?> getCheckoutAvailableVouchers(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestParam BigDecimal orderAmount,
+            @RequestParam(required = false, defaultValue = "0") BigDecimal phiVanChuyen) {
+        try {
+            Integer customerId = null;
+            if (authorization != null && !authorization.isBlank()) {
+                Integer accountId = customerSessionService.requireAccountId(authorization);
+                customerId = khachHangRepository.findByTaiKhoanId(accountId)
+                        .map(khachHang -> khachHang.getId())
+                        .orElseThrow(() -> new SecurityException("Không tìm thấy hồ sơ khách hàng của phiên đăng nhập"));
+            }
+            return ResponseEntity.ok(phieuGiamGiaService.getPhieuKhaDung(orderAmount, phiVanChuyen, customerId));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(401).body(Map.of("message", e.getMessage()));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Không thể kiểm tra voucher: " + e.getMessage()));
+        }
+    }
 
     /**
      * Smart endpoint that auto-detects authentication and returns appropriate vouchers
@@ -36,7 +69,7 @@ public class VoucherClientController {
                 return getPersonalVouchers(customerId, orderAmount);
             } else {
                 System.out.println("Getting public vouchers only");
-                return getPublicVouchers(orderAmount);
+                return getPublicVouchers(orderAmount, BigDecimal.ZERO);
             }
             
         } catch (Exception e) {
@@ -57,7 +90,8 @@ public class VoucherClientController {
      * Get available vouchers for guest users (public vouchers only)
      */
     @GetMapping("/public")
-    public ResponseEntity<?> getPublicVouchers(@RequestParam BigDecimal orderAmount) {
+    public ResponseEntity<?> getPublicVouchers(@RequestParam BigDecimal orderAmount,
+                                               @RequestParam(required = false, defaultValue = "0") BigDecimal phiVanChuyen) {
         try {
             System.out.println("=== GET PUBLIC VOUCHERS ===");
             System.out.println("Order amount: " + orderAmount);
@@ -87,7 +121,7 @@ public class VoucherClientController {
                         BigDecimal.valueOf(voucher.getHoaDonToiThieu()) : BigDecimal.ZERO;
                     return orderAmount.compareTo(minAmount) >= 0;
                 })
-                .map(voucher -> formatVoucherResponse(voucher, orderAmount, false))
+                .map(voucher -> formatVoucherResponse(voucher, orderAmount, phiVanChuyen, false))
                 .sorted((v1, v2) -> {
                     // Sort by discount amount descending (best voucher first)
                     BigDecimal discount1 = (BigDecimal) v1.get("discountAmount");
@@ -315,6 +349,11 @@ public class VoucherClientController {
      * Format voucher data for response
      */
     private Map<String, Object> formatVoucherResponse(PhieuGiamGia voucher, BigDecimal orderAmount, boolean isPersonal) {
+        return formatVoucherResponse(voucher, orderAmount, BigDecimal.ZERO, isPersonal);
+    }
+
+    private Map<String, Object> formatVoucherResponse(PhieuGiamGia voucher, BigDecimal orderAmount,
+                                                       BigDecimal phiVanChuyen, boolean isPersonal) {
         Map<String, Object> voucherInfo = new HashMap<>();
         voucherInfo.put("id", voucher.getId());
         voucherInfo.put("ma", voucher.getMa());
@@ -323,13 +362,21 @@ public class VoucherClientController {
         voucherInfo.put("phanTramGiamGia", voucher.getPhanTramGiamGia());
         voucherInfo.put("soTienGiamToiDa", voucher.getSoTienGiamToiDa());
         voucherInfo.put("hoaDonToiThieu", voucher.getHoaDonToiThieu());
+        voucherInfo.put("loaiApDung", voucher.getLoaiApDung() == null ? "DON_HANG" : voucher.getLoaiApDung());
         voucherInfo.put("ngayBatDau", voucher.getNgayBatDau());
         voucherInfo.put("ngayKetThuc", voucher.getNgayKetThuc());
+        voucherInfo.put("soLuongDung", voucher.getSoLuongDung());
+        voucherInfo.put("soLuotDaDung", voucher.getSoLuotDaDung() == null ? 0 : voucher.getSoLuotDaDung());
         voucherInfo.put("isPersonal", isPersonal);
         
-        // Calculate discount amount
-        BigDecimal discountAmount = calculateDiscountAmount(voucher, orderAmount);
+        String invalidReason = com.example.sd_24_striker_be.common.sale.VoucherCalculator.validate(voucher, orderAmount);
+        BigDecimal discountAmount = invalidReason == null
+                ? calculateDiscountAmount(voucher, orderAmount, phiVanChuyen)
+                : BigDecimal.ZERO;
         voucherInfo.put("discountAmount", discountAmount);
+        voucherInfo.put("valid", invalidReason == null && discountAmount.signum() > 0);
+        voucherInfo.put("lyDo", invalidReason != null ? invalidReason
+                : discountAmount.signum() <= 0 ? "Voucher không tạo mức giảm cho đơn hiện tại" : "");
         
         return voucherInfo;
     }
@@ -340,10 +387,8 @@ public class VoucherClientController {
     private ResponseEntity<?> validateAndFormatVoucher(PhieuGiamGia voucher, BigDecimal orderAmount, boolean isPersonal) {
         Map<String, Object> response = new HashMap<>();
         
-        BigDecimal minAmount = voucher.getHoaDonToiThieu() != null ? 
-            BigDecimal.valueOf(voucher.getHoaDonToiThieu()) : BigDecimal.ZERO;
-        
-        if (orderAmount.compareTo(minAmount) >= 0) {
+        String invalidReason = com.example.sd_24_striker_be.common.sale.VoucherCalculator.validate(voucher, orderAmount);
+        if (invalidReason == null) {
             BigDecimal discountAmount = calculateDiscountAmount(voucher, orderAmount);
             response.put("valid", true);
             response.put("voucherId", voucher.getId());
@@ -354,7 +399,7 @@ public class VoucherClientController {
             return ResponseEntity.ok(response);
         } else {
             response.put("valid", false);
-            response.put("message", "Đơn hàng tối thiểu " + formatCurrency(minAmount) + " để sử dụng voucher này");
+            response.put("message", invalidReason);
             return ResponseEntity.ok(response);
         }
     }
@@ -366,6 +411,10 @@ public class VoucherClientController {
         // Trước đây so với "PERCENTAGE" trong khi dữ liệu là "PHAN_TRAM" => voucher % luôn
         // bị tính như giảm cố định (luôn giảm mức tối đa). Dùng chung bộ tính với bước thanh toán.
         return com.example.sd_24_striker_be.common.sale.VoucherCalculator.discountAmount(voucher, orderAmount);
+    }
+
+    private BigDecimal calculateDiscountAmount(PhieuGiamGia voucher, BigDecimal orderAmount, BigDecimal phiVanChuyen) {
+        return com.example.sd_24_striker_be.common.sale.VoucherCalculator.discountAmount(voucher, orderAmount, phiVanChuyen);
     }
 
     /**

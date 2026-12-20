@@ -10,8 +10,8 @@ public class ClientConfig {
     @Value("${client.frontend.url:http://localhost:3000}")
     private String clientFrontendUrl;
     
-    // Backend runs on port 8080
-    private static final String BACKEND_URL = "http://localhost:8080";
+    @Value("${backend.base-url:http://localhost:8085}")
+    private String backendUrl;
     
     // Getters
     public String getClientFrontendUrl() {
@@ -19,6 +19,6 @@ public class ClientConfig {
     }
     
     public String getBackendUrl() {
-        return BACKEND_URL;
+        return backendUrl;
     }
 }

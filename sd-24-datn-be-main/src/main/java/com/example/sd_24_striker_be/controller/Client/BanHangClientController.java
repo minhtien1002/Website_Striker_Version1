@@ -6,6 +6,8 @@ import com.example.sd_24_striker_be.dto.sell.request.ClientPaymentRequest;
 import com.example.sd_24_striker_be.dto.sell.response.CartResponse;
 import com.example.sd_24_striker_be.dto.bill.response.HoaDonDetailResponse;
 import com.example.sd_24_striker_be.service.sale.Client.impl.BanHangClientService;
+import com.example.sd_24_striker_be.repository.account.KhachHang.KhachHangRepository;
+import com.example.sd_24_striker_be.service.auth.CustomerSessionService;
 import com.example.sd_24_striker_be.modal.product.ChiTietSanPham;
 import com.example.sd_24_striker_be.service.product.SanPhamService;
 import com.example.sd_24_striker_be.service.product.ChiTietSanPhamService;
@@ -17,6 +19,7 @@ import org.springframework.data.domain.Sort;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -34,6 +37,12 @@ public class BanHangClientController {
 
     @Autowired
     private ChiTietSanPhamService chiTietSanPhamService;
+
+    @Autowired
+    private CustomerSessionService customerSessionService;
+
+    @Autowired
+    private KhachHangRepository khachHangRepository;
 
     /** Sản phẩm đang hoạt động (trang khách hàng), có tìm kiếm. */
     @GetMapping("/san-pham")
@@ -219,14 +228,26 @@ public class BanHangClientController {
      */
     @PostMapping("/thanh-toan/{hoaDonId}")
     public ResponseEntity<?> thanhToan(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
             @PathVariable Integer hoaDonId,
             @RequestBody ClientPaymentRequest request) {
         try {
-            HoaDonDetailResponse result = banHangClientService.thanhToan(hoaDonId, request);
+            Integer customerId = authenticatedCustomerId(authorization);
+            HoaDonDetailResponse result = banHangClientService.thanhToan(hoaDonId, request, customerId);
             return ResponseEntity.ok(result);
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
+    }
+
+    private Integer authenticatedCustomerId(String authorization) {
+        if (authorization == null || authorization.isBlank()) return null;
+        Integer accountId = customerSessionService.requireAccountId(authorization);
+        return khachHangRepository.findByTaiKhoanId(accountId)
+                .map(khachHang -> khachHang.getId())
+                .orElseThrow(() -> new SecurityException("Không tìm thấy hồ sơ khách hàng của phiên đăng nhập"));
     }
 
     /**
@@ -267,12 +288,8 @@ public class BanHangClientController {
     public ResponseEntity<?> huyDonHang(
             @PathVariable Integer hoaDonId,
             @RequestParam(value = "lyDo", required = false) String lyDo) {
-        try {
-            banHangClientService.huyDonHang(hoaDonId, lyDo);
-            return ResponseEntity.ok("Hủy đơn hàng thành công");
-        } catch (Exception e) {
-            // Trả về câu thông báo lỗi từ Service (VD: "Không thể hủy đơn hàng khi đơn đang ở trạng thái Chờ vận chuyển...")
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        // Legacy endpoint accepted any invoice ID without checking ownership.
+        return ResponseEntity.status(org.springframework.http.HttpStatus.GONE)
+                .body("Endpoint hủy đơn cũ đã ngừng. Vui lòng hủy từ lịch sử đơn hàng.");
     }
 }

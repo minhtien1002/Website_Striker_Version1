@@ -16,6 +16,8 @@ import java.util.Optional;
 
 @Repository
 public interface KhachHangRepository extends JpaRepository<KhachHang, Integer> {
+
+    Optional<KhachHang> findByTaiKhoan_Id(Integer taiKhoanId);
     
     @Query("SELECT kh FROM KhachHang kh WHERE kh.ma <> 'KH001'")
     List<KhachHang> findAllExceptKH001();
@@ -106,6 +108,12 @@ public interface KhachHangRepository extends JpaRepository<KhachHang, Integer> {
     // Statistics query (không tính bản ghi "Khách lẻ" dùng chung cho đơn vãng lai)
     @Query("SELECT COUNT(kh) FROM KhachHang kh WHERE (kh.deleted = true OR kh.deleted IS NULL) AND (kh.ma IS NULL OR kh.ma <> 'KHACH_LE')")
     Long getTotalActiveCustomers();
+
+    @Query("SELECT COUNT(kh) FROM KhachHang kh WHERE (kh.deleted = true OR kh.deleted IS NULL) " +
+           "AND (kh.ma IS NULL OR kh.ma <> 'KHACH_LE') " +
+           "AND CAST(kh.createdAt AS date) BETWEEN :startDate AND :endDate")
+    Long getNewActiveCustomersByDateRange(@Param("startDate") java.time.LocalDate startDate,
+                                          @Param("endDate") java.time.LocalDate endDate);
 
     /**
      * Mã của bản ghi "Khách lẻ" dùng chung cho đơn tại quầy / khách vãng lai. Không có tài

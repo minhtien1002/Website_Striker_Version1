@@ -2,7 +2,7 @@
   <div class="ui-page">
     <div class="ui-header">
       <div>
-        <h1 class="ui-title">Thêm đợt giảm giá</h1>
+        <h1 class="ui-title">Thêm <em>đợt giảm giá</em></h1>
         <p class="ui-sub">Sau khi tạo, đợt giảm giá không thể sửa hay xóa - chỉ đổi trạng thái.</p>
       </div>
       <button class="ui-btn" @click="router.push('/dot-giam-gia')"><iconify-icon icon="solar:arrow-left-linear"></iconify-icon> Quay lại</button>
@@ -24,12 +24,14 @@
         </div>
         <div class="ui-field">
           <label>{{ f.loai === 'PHAN_TRAM' ? 'Phần trăm giảm' : 'Số tiền giảm (đ)' }} <span class="req">*</span></label>
-          <input v-model="f.giaTri" type="number" class="ui-input" :class="{ invalid: e.giaTri }" />
+          <CurrencyInput v-if="f.loai === 'TIEN_MAT'" v-model="f.giaTri" class="ui-input" :class="{ invalid: e.giaTri }" placeholder="Ví dụ: 50.000" aria-label="Số tiền giảm, đơn vị đồng" />
+          <input v-else v-model="f.giaTri" type="number" min="1" max="100" class="ui-input" :class="{ invalid: e.giaTri }" placeholder="Ví dụ: 10" />
           <span v-if="e.giaTri" class="ui-error">{{ e.giaTri }}</span>
+          <span v-else-if="f.loai === 'TIEN_MAT'" class="ui-hint">Nhập số tiền bằng đồng.</span>
         </div>
         <div class="ui-field" v-if="f.loai === 'PHAN_TRAM'">
           <label>Giảm tối đa (đ) <span class="req">*</span></label>
-          <input v-model="f.toiDa" type="number" min="1000" class="ui-input" :class="{ invalid: e.toiDa }" />
+          <CurrencyInput v-model="f.toiDa" class="ui-input" :class="{ invalid: e.toiDa }" placeholder="Ví dụ: 100.000" aria-label="Mức giảm tối đa, đơn vị đồng" />
           <span v-if="e.toiDa" class="ui-error">{{ e.toiDa }}</span>
         </div>
         <div class="ui-field">
@@ -83,6 +85,7 @@ import { useToast } from 'vue-toastification'
 import axios from 'axios'
 import { useConfirm } from '@/composables/useConfirm.js'
 import { productService, errorMessage, formatMoney } from '@/services/api/productAPI.js'
+import CurrencyInput from '@/components/CurrencyInput.vue'
 
 const router = useRouter()
 const toast = useToast()
@@ -144,7 +147,7 @@ const save = async () => {
   if (!ok) return
   saving.value = true
   try {
-    await axios.post('http://localhost:8080/api/dot-giam-gia/add', {
+    await axios.post('http://localhost:8085/api/dot-giam-gia/add', {
       tenDotGiamGia: f.ten.trim(),
       loaiGiamGiaApDung: f.loai,
       giaTriGiamGia: Number(f.giaTri),

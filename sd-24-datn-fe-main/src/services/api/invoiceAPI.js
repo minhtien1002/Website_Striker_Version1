@@ -1,26 +1,14 @@
 import axios from 'axios'
+import { attachAuthToken } from '@/services/authHttp.js'
 
 // Create axios instance for invoice API
 const invoiceAPI = axios.create({
-  baseURL: 'http://localhost:8080/api',
+  baseURL: 'http://localhost:8085/api',
   headers: {
     'Content-Type': 'application/json'
   }
 })
-
-// Request interceptor to add auth token
-invoiceAPI.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('token')
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`
-    }
-    return config
-  },
-  (error) => {
-    return Promise.reject(error)
-  }
-)
+attachAuthToken(invoiceAPI)
 
 // Response interceptor for error handling
 invoiceAPI.interceptors.response.use(

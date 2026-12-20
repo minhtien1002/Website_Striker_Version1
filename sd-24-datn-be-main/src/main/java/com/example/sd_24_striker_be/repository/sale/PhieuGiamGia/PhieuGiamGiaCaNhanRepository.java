@@ -34,6 +34,7 @@ public interface PhieuGiamGiaCaNhanRepository extends JpaRepository<PhieuGiamGia
            "WHERE p.idKhachHang.id = :customerId " +
            "AND p.idPhieuGiamGia.trangThai = true " +
            "AND p.idPhieuGiamGia.deleted = false " +
+           "AND (p.idPhieuGiamGia.soLuongDung IS NULL OR p.idPhieuGiamGia.soLuongDung > 0) " +
            "AND p.idPhieuGiamGia.ngayBatDau <= :now " +
            "AND p.idPhieuGiamGia.ngayKetThuc >= :now")
     List<PhieuGiamGiaCaNhan> findActivePersonalVouchers(@Param("customerId") Integer customerId, @Param("now") Instant now);

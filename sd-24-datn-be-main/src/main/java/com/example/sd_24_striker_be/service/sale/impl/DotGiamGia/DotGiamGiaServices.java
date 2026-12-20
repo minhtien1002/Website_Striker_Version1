@@ -10,10 +10,12 @@ import com.example.sd_24_striker_be.repository.product.ChiTietSanPhamRepository;
 import com.example.sd_24_striker_be.repository.sale.DotGiamGia.ChiTietDotGiamGiaRepository;
 import com.example.sd_24_striker_be.repository.sale.DotGiamGia.DotGiamGiaRepository;
 import jakarta.transaction.Transactional;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.time.ZoneOffset;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -31,8 +33,17 @@ public class DotGiamGiaServices {
     }
 
 
+    @Transactional
     public List<DotGiamGia> getall() {
+        deactivateExpiredCampaigns();
         return dotGiamGiaRepository.findAll();
+    }
+
+    /** Mark ended campaigns inactive nightly; price queries also enforce the date window. */
+    @Scheduled(cron = "0 0 0 * * *", zone = "Asia/Ho_Chi_Minh")
+    @Transactional
+    public void deactivateExpiredCampaigns() {
+        dotGiamGiaRepository.deactivateExpired(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
     }
 
     /**
@@ -191,7 +202,10 @@ public class DotGiamGiaServices {
     public DotGiamGia toggleStatus(Integer id, Boolean newStatus) {
         DotGiamGia dot = dotGiamGiaRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy đợt giảm giá"));
-        
+        if (dot.getNgayKetThuc() != null
+                && dot.getNgayKetThuc().isBefore(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")))) {
+            throw new IllegalArgumentException("Đợt giảm giá đã kết thúc, không thể thay đổi trạng thái");
+        }
         dot.setTrangThai(newStatus);
         return dotGiamGiaRepository.save(dot);
     }

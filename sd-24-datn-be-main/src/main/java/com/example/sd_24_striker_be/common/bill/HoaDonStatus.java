@@ -12,7 +12,7 @@ import java.util.Set;
  *   Chờ xác nhận (1) → Đã xác nhận (2) → Chờ vận chuyển (3) → Đang vận chuyển (4) → Đã hoàn thành (5)
  *                                                               ↘ Giao thất bại (9) → Hoàn kho (10)
  *                                                                                  ↘ giao lại: Đang vận chuyển (4)
- *   Hủy (6): từ 1, 2, 3 (admin hủy được cả khi 4)
+ *   Khách tự hủy (6): chỉ từ 1; admin có thể hủy trước khi bàn giao hàng (1, 2, 3)
  *   Hoàn hàng: Đã hoàn thành (5) → Yêu cầu hoàn hàng (7) → Đã hoàn hàng (8)
  * </pre>
  * Đơn tại quầy: Hóa đơn chờ (0) → thanh toán → Đã hoàn thành (5), tự xác nhận luôn.
@@ -52,12 +52,13 @@ public final class HoaDonStatus {
             CHO_XAC_NHAN, DA_XAC_NHAN,
             DA_XAC_NHAN, CHO_VAN_CHUYEN,
             CHO_VAN_CHUYEN, DANG_VAN_CHUYEN,
-            DANG_VAN_CHUYEN, DA_HOAN_THANH,
             GIAO_THAT_BAI, DANG_VAN_CHUYEN);
 
-    public static final Set<Short> CUSTOMER_CANCELLABLE_FROM = Set.of(CHO_XAC_NHAN, DA_XAC_NHAN, CHO_VAN_CHUYEN);
+    public static final Set<Short> CUSTOMER_CANCELLABLE_FROM = Set.of(CHO_XAC_NHAN);
 
-    public static final Set<Short> ADMIN_CANCELLABLE_FROM = Set.of(CHO_XAC_NHAN, DA_XAC_NHAN, CHO_VAN_CHUYEN, DANG_VAN_CHUYEN);
+    // Khi đã bàn giao cho đơn vị vận chuyển (4), không được hủy và cộng kho ngay:
+    // phải ghi nhận giao thất bại, chờ kiện hàng thực sự về kho rồi mới hoàn kho.
+    public static final Set<Short> ADMIN_CANCELLABLE_FROM = Set.of(CHO_XAC_NHAN, DA_XAC_NHAN, CHO_VAN_CHUYEN);
 
     public static final Set<Short> RETURN_REQUESTABLE_FROM = Set.of(DA_HOAN_THANH);
 

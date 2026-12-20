@@ -5,6 +5,7 @@
       :items="breadcrumbItems"
       :show-page-info="true"
       page-title="Thêm Khách Hàng Mới"
+      page-title-accent="Khách Hàng Mới"
       page-description="Tạo khách hàng mới cho hệ thống quản lý"
       page-icon="solar:user-plus-bold-duotone"
       :page-stats="pageStats"
@@ -110,6 +111,13 @@
                         placeholder="0123456789"
                         required
                       />
+                    </div>
+
+                    <div class="form-group">
+                      <label class="form-label">Mật khẩu đăng nhập ban đầu <span class="required">*</span></label>
+                      <input v-model="customer.matKhau" type="password" class="form-input"
+                        autocomplete="new-password" minlength="8" required
+                        placeholder="Ít nhất 8 ký tự; bàn giao riêng cho khách hàng" />
                     </div>
 
                     <!-- Email -->
@@ -471,7 +479,7 @@ const goBack = () => {
 /* ===== GENERAL STYLES ===== */
 .customer-add-container {
   min-height: 100vh;
-  font-family: 'Nunito', 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 /* ===== MAIN CONTENT ===== */

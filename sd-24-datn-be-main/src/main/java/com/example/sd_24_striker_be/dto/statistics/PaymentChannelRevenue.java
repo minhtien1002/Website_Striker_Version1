@@ -8,9 +8,7 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 
 /**
- * Doanh thu của MỘT kênh bán hàng. Ba kênh chính theo yêu cầu nghiệp vụ:
- * Tại quầy, COD (thu tiền khi giao), Chuyển khoản (bao gồm ví điện tử / VNPay).
- * Xem {@code StatisticsServiceImpl#phanLoaiKenh} để biết quy tắc phân loại.
+ * Giá trị đơn của một nguồn bán hàng, không phải tiền đã thực thu.
  */
 @Data
 @Builder
@@ -18,7 +16,7 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 public class PaymentChannelRevenue {
 
-    /** Mã kênh, ổn định để FE so sánh: TAI_QUAY | COD | CHUYEN_KHOAN | KHAC. */
+    /** Mã nguồn đơn: ONLINE | TAI_QUAY | KHAC. */
     private String maKenh;
 
     /** Nhãn tiếng Việt để hiển thị. */

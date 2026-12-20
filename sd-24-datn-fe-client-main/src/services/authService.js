@@ -3,8 +3,23 @@ import { AuthAPI } from './authAPI.js';
 // Authentication Service for Client
 class AuthService {
   constructor() {
-    this.user = JSON.parse(localStorage.getItem('user_info') || 'null');
-    this.isLoggedIn = localStorage.getItem('is_logged_in') === 'true';
+    this.syncFromStorage();
+
+    window.addEventListener('storage', (event) => {
+      if (event.key === 'user_info' || event.key === 'is_logged_in' || event.key === null) {
+        this.syncFromStorage();
+        window.dispatchEvent(new Event('auth-state-changed'));
+      }
+    });
+  }
+
+  syncFromStorage() {
+    try {
+      this.user = JSON.parse(localStorage.getItem('user_info') || 'null');
+    } catch {
+      this.user = null;
+    }
+    this.isLoggedIn = localStorage.getItem('is_logged_in') === 'true' && !!this.user;
   }
 
   async login(credentials) {
@@ -17,6 +32,7 @@ class AuthService {
       });
 
       if (response.success) {
+        if (response.sessionToken) localStorage.setItem('token', response.sessionToken)
         // Map backend response to frontend format
         const userInfo = {
           id: response.id,
@@ -41,6 +57,7 @@ class AuthService {
 
         this.user = userInfo;
         this.isLoggedIn = true;
+        window.dispatchEvent(new Event('auth-state-changed'));
 
         return { success: true, user: userInfo };
       } else {
@@ -87,6 +104,7 @@ class AuthService {
 
         this.user = userInfo;
         this.isLoggedIn = true;
+        window.dispatchEvent(new Event('auth-state-changed'));
 
         return { success: true, user: userInfo };
       } else {
@@ -115,17 +133,21 @@ class AuthService {
     localStorage.removeItem('user_info');
     localStorage.removeItem('is_logged_in');
     localStorage.removeItem('remember_me');
+    localStorage.removeItem('token');
     
     this.user = null;
     this.isLoggedIn = false;
+    window.dispatchEvent(new Event('auth-state-changed'));
   }
 
   // Utility methods
   isAuthenticated() {
+    this.syncFromStorage();
     return this.isLoggedIn && !!this.user;
   }
 
   getUser() {
+    this.syncFromStorage();
     return this.user;
   }
 

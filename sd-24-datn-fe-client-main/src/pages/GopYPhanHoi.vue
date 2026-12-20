@@ -61,11 +61,7 @@ const feedbackHistory = ref([])
 const faqs = ref([
   {
     question: 'Chọn size áo thế nào cho đúng?',
-    answer: 'Mỗi trang sản phẩm có size từ S đến 3XL. Nếu bạn ở giữa hai size, chọn size lớn hơn để áo thoải mái khi vận động. Lần đầu mua, STRIKER đổi size miễn phí.'
-  },
-  {
-    question: 'Chính sách đổi trả như thế nào?',
-    answer: 'Đổi trả trong 30 ngày kể từ ngày nhận hàng, với điều kiện áo còn nguyên tem mác, chưa giặt và chưa qua sử dụng.'
+    answer: 'Mỗi trang sản phẩm có bảng kích thước. Nếu bạn ở giữa hai size, hãy cân nhắc chọn size lớn hơn để áo thoải mái khi vận động; cần tư vấn thêm, vui lòng liên hệ bộ phận hỗ trợ trước khi đặt hàng.'
   },
   {
     question: 'Thời gian giao hàng là bao lâu?',
@@ -162,7 +158,7 @@ const toggleFAQ = (index) => {
 </script>
 
 <template>
-  <div class="st-card">
+  <div class="st-card fg-account-feedback">
     <!-- Header -->
     <header class="st-head">
       <div class="st-eyebrow">
@@ -332,14 +328,14 @@ const toggleFAQ = (index) => {
 /* Font Nunito đã được tải chung ở index.html, không cần @import font riêng ở đây nữa. */
 
 .st-card {
-  --ink: #10141a;
-  --strike: #ff3b18;
-  --cobalt: #1b3bff;
+  --ink: #1c1917;
+  --strike: #a8372a;
+  --cobalt: #a8372a;
   --chalk: #ffffff;
-  --mist: #eef1f5;
-  --line: #dde3ea;
-  --steel: #8c98a8;
-  --slate: #4a5563;
+  --mist: #f5f5f4;
+  --line: #e7e5e4;
+  --steel: #78716c;
+  --slate: #57534e;
   --done: #0f7a3d;
   --work: #b45309;
   --ship: #1b3bff;
@@ -347,6 +343,38 @@ const toggleFAQ = (index) => {
   border: 1px solid var(--line);
   border-top: 4px solid var(--ink);
   padding: 1.75rem;
+}
+
+.fg-account-feedback { color: var(--fg-ink, #1c1917); font-family: var(--fg-sans, 'Be Vietnam Pro', sans-serif); }
+.fg-account-feedback .st-head { padding: 0 0 18px; margin-bottom: 18px; border-bottom: 1px solid var(--fg-line, #e7e5e4); }
+.fg-account-feedback .st-title { color: var(--fg-ink, #1c1917); font: 500 clamp(30px, 3vw, 42px)/1.1 var(--fg-serif, Georgia, serif); letter-spacing: -.03em; text-transform: none; }
+.fg-account-feedback .st-lead { color: var(--fg-muted, #78716c); font: 400 14px/1.6 var(--fg-sans, 'Be Vietnam Pro', sans-serif); }
+.fg-account-feedback .st-tabs { display: flex; flex-flow: row nowrap; align-items: stretch; justify-content: flex-start; gap: 6px; margin: 0 0 20px; overflow-x: auto; border-bottom: 1px solid var(--fg-line, #e7e5e4); scrollbar-width: none; }
+.fg-account-feedback .st-tabs::-webkit-scrollbar { display: none; }
+.fg-account-feedback .st-tab { display: inline-flex; flex: 0 0 auto; width: auto; min-height: 42px; align-items: center; justify-content: center; padding: 8px 12px; color: var(--fg-muted, #78716c); font: 600 13px/1.4 var(--fg-sans, 'Be Vietnam Pro', sans-serif); letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.fg-account-feedback .st-tab.is-active { color: var(--fg-red, #a8372a); border-bottom-color: var(--fg-red, #a8372a); }
+.fg-account-feedback .st-form { max-width: 900px; gap: 16px; padding: 8px 0 0; }
+.fg-account-feedback .st-form .st-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.fg-account-feedback .st-label { display: block; margin-bottom: 7px; color: var(--fg-ink, #1c1917); font: 600 13px/1.5 var(--fg-sans, 'Be Vietnam Pro', sans-serif); letter-spacing: 0; text-transform: none; }
+.fg-account-feedback .st-input, .fg-account-feedback .st-select { width: 100%; min-height: 43px; border: 1px solid var(--fg-line, #e7e5e4); border-radius: 4px; color: var(--fg-ink, #1c1917); background: #fff; font: 400 14px/1.5 var(--fg-sans, 'Be Vietnam Pro', sans-serif); }
+.fg-account-feedback .st-textarea { min-height: 140px; padding: 11px 12px; }
+.fg-account-feedback .st-hint { color: var(--fg-muted, #78716c); font: 400 12px/1.5 var(--fg-sans, 'Be Vietnam Pro', sans-serif); }
+.fg-account-feedback .st-btn { min-height: 42px; border-radius: 4px; font: 600 13px/1.4 var(--fg-sans, 'Be Vietnam Pro', sans-serif); }
+.fg-account-feedback .st-btn--primary { color: #fff; border-color: var(--fg-ink, #1c1917); background: var(--fg-ink, #1c1917); }
+.fg-account-feedback .st-section__title { margin: 0 0 12px; color: var(--fg-ink, #1c1917); font: 500 22px/1.3 var(--fg-serif, Georgia, serif); text-transform: none; }
+.fg-account-feedback .st-empty { border: 1px solid var(--fg-line, #e7e5e4); border-radius: 5px; background: #fff; }
+.fg-account-feedback .st-empty__title { color: var(--fg-ink, #1c1917); font: 600 16px/1.4 var(--fg-sans, 'Be Vietnam Pro', sans-serif); text-transform: none; }
+.fg-account-feedback .st-empty__hint { color: var(--fg-muted, #78716c); font: 400 13px/1.6 var(--fg-sans, 'Be Vietnam Pro', sans-serif); }
+.fg-account-feedback .st-channel { border: 1px solid var(--fg-line, #e7e5e4); border-radius: 5px; color: var(--fg-ink, #1c1917); background: #fff; }
+.fg-account-feedback .st-channel__label { color: var(--fg-muted, #78716c); font: 700 11px/1.4 var(--fg-sans, 'Be Vietnam Pro', sans-serif); letter-spacing: .08em; text-transform: uppercase; }
+.fg-account-feedback .st-channel__value { color: var(--fg-ink, #1c1917); font: 600 15px/1.45 var(--fg-sans, 'Be Vietnam Pro', sans-serif); }
+.fg-account-feedback .st-channel__desc { color: var(--fg-muted, #78716c); font: 400 12px/1.5 var(--fg-sans, 'Be Vietnam Pro', sans-serif); }
+.fg-account-feedback .st-faq { overflow: hidden; border: 1px solid var(--fg-line, #e7e5e4); border-radius: 4px; }
+.fg-account-feedback .st-faq__q { color: var(--fg-ink, #1c1917); background: #fff; font: 600 14px/1.5 var(--fg-sans, 'Be Vietnam Pro', sans-serif); }
+.fg-account-feedback .st-faq__a { color: var(--fg-muted, #78716c); background: #faf9f7; font: 400 13px/1.65 var(--fg-sans, 'Be Vietnam Pro', sans-serif); }
+@media (max-width: 620px) {
+  .fg-account-feedback { padding: 0 !important; }
+  .fg-account-feedback .st-form .st-grid { grid-template-columns: 1fr; gap: 0; }
 }
 
 /* ===== Header ===== */
@@ -357,7 +385,7 @@ const toggleFAQ = (index) => {
   align-items: center;
   gap: 0.7rem;
   margin-bottom: 0.7rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.8rem;
   letter-spacing: 0.2em;
@@ -372,7 +400,7 @@ const toggleFAQ = (index) => {
 }
 
 .st-title {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 2rem;
   line-height: 1;
@@ -382,7 +410,7 @@ const toggleFAQ = (index) => {
 }
 
 .st-lead {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.95rem;
   color: var(--slate);
   margin: 0;
@@ -398,7 +426,7 @@ const toggleFAQ = (index) => {
 }
 
 .st-tab {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.92rem;
   letter-spacing: 0.1em;
@@ -432,7 +460,7 @@ const toggleFAQ = (index) => {
 .st-group { display: flex; flex-direction: column; }
 
 .st-label {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.82rem;
   letter-spacing: 0.16em;
@@ -444,7 +472,7 @@ const toggleFAQ = (index) => {
 .st-input,
 .st-select {
   width: 100%;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.94rem;
   color: var(--ink);
   background: var(--mist);
@@ -486,7 +514,7 @@ const toggleFAQ = (index) => {
 .st-select-wrap--sm { min-width: 11rem; }
 
 .st-file {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.88rem;
   color: var(--slate);
   background: var(--mist);
@@ -498,7 +526,7 @@ const toggleFAQ = (index) => {
 }
 
 .st-hint {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.78rem;
   color: var(--steel);
   margin: 0.4rem 0 0;
@@ -517,7 +545,7 @@ const toggleFAQ = (index) => {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.85rem;
   color: var(--ink);
   background: var(--mist);
@@ -542,7 +570,7 @@ const toggleFAQ = (index) => {
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.9rem;
   color: var(--slate);
   cursor: pointer;
@@ -563,7 +591,7 @@ const toggleFAQ = (index) => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.95rem;
   letter-spacing: 0.12em;
@@ -599,7 +627,7 @@ const toggleFAQ = (index) => {
 }
 
 .st-section__title {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 1.3rem;
   letter-spacing: 0.05em;
@@ -634,7 +662,7 @@ const toggleFAQ = (index) => {
 }
 
 .st-entry__title {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 600;
   font-size: 1.05rem;
   color: var(--ink);
@@ -642,7 +670,7 @@ const toggleFAQ = (index) => {
 }
 
 .st-entry__meta {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 600;
   font-size: 0.8rem;
   letter-spacing: 0.1em;
@@ -653,7 +681,7 @@ const toggleFAQ = (index) => {
 
 .st-status {
   display: inline-block;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.72rem;
   letter-spacing: 0.12em;
@@ -670,7 +698,7 @@ const toggleFAQ = (index) => {
 .st-status--wait { background: var(--steel); }
 
 .st-entry__content {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.92rem;
   line-height: 1.6;
   color: var(--slate);
@@ -679,7 +707,7 @@ const toggleFAQ = (index) => {
 }
 
 .st-entry__files {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.82rem;
   color: var(--steel);
   margin: 0 0 0.6rem;
@@ -693,7 +721,7 @@ const toggleFAQ = (index) => {
 }
 
 .st-reply__from {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.78rem;
   letter-spacing: 0.16em;
@@ -703,7 +731,7 @@ const toggleFAQ = (index) => {
 }
 
 .st-reply__body {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.9rem;
   line-height: 1.6;
   color: var(--ink);
@@ -711,14 +739,14 @@ const toggleFAQ = (index) => {
 }
 
 .st-reply__meta {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.78rem;
   color: var(--steel);
   margin: 0;
 }
 
 .st-entry__code {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 600;
   font-size: 0.8rem;
   letter-spacing: 0.1em;
@@ -758,7 +786,7 @@ const toggleFAQ = (index) => {
 }
 
 .st-channel__label {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.75rem;
   letter-spacing: 0.18em;
@@ -767,14 +795,14 @@ const toggleFAQ = (index) => {
 }
 
 .st-channel__value {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 1.2rem;
   color: var(--ink);
 }
 
 .st-channel__desc {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.82rem;
   color: var(--slate);
 }
@@ -791,7 +819,7 @@ const toggleFAQ = (index) => {
   justify-content: space-between;
   gap: 1rem;
   text-align: left;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 600;
   font-size: 0.95rem;
   color: var(--ink);
@@ -805,7 +833,7 @@ const toggleFAQ = (index) => {
 .st-faq__q:hover { background: var(--mist); }
 
 .st-faq__sign {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 1.3rem;
   line-height: 1;
@@ -814,7 +842,7 @@ const toggleFAQ = (index) => {
 }
 
 .st-faq__a {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.9rem;
   line-height: 1.65;
   color: var(--slate);
@@ -831,7 +859,7 @@ const toggleFAQ = (index) => {
 }
 
 .st-empty__title {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 1.5rem;
   text-transform: uppercase;
@@ -840,7 +868,7 @@ const toggleFAQ = (index) => {
 }
 
 .st-empty__hint {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   color: var(--slate);
   max-width: 26rem;
   margin: 0 auto 1.4rem;

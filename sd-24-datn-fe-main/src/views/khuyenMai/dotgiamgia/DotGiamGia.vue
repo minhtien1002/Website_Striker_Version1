@@ -2,7 +2,7 @@
   <div class="ui-page">
     <div class="ui-header">
       <div>
-        <h1 class="ui-title">Quản lý đợt giảm giá</h1>
+        <h1 class="ui-title">Quản lý <em>đợt giảm giá</em></h1>
         <p class="ui-sub">Đợt giảm giá không thể sửa hay xóa sau khi tạo - chỉ đổi trạng thái.</p>
       </div>
       <button class="ui-btn primary" @click="router.push('/them-dot-giam-gia')">
@@ -49,8 +49,8 @@
               <td>
                 <div style="display:flex;gap:6px;align-items:center">
                   <button class="ui-btn icon" title="Xem chi tiết" @click="openDetail(d)"><iconify-icon icon="solar:eye-linear"></iconify-icon></button>
-                  <label class="ui-switch" :title="d.trangThai ? 'Chuyển sang Ngừng hoạt động' : 'Chuyển sang Hoạt động'">
-                    <input type="checkbox" :checked="d.trangThai" @change="toggle(d, $event)" /><span></span>
+                  <label class="ui-switch" :class="{ 'is-locked': isTerminal(d) }" :title="switchTitle(d)">
+                    <input type="checkbox" :checked="d.trangThai" :disabled="isTerminal(d)" @change="toggle(d, $event)" /><span></span>
                   </label>
                 </div>
               </td>
@@ -98,7 +98,7 @@ import axios from 'axios'
 import { useConfirm } from '@/composables/useConfirm.js'
 import { errorMessage, formatDate, formatMoney } from '@/services/api/productAPI.js'
 
-const API = 'http://localhost:8080/api/dot-giam-gia'
+const API = 'http://localhost:8085/api/dot-giam-gia'
 const TINH_TRANG = { SAP_DIEN_RA: 'Sắp diễn ra', DANG_DIEN_RA: 'Đang diễn ra', DA_KET_THUC: 'Đã kết thúc', NGUNG: 'Ngừng hoạt động' }
 const router = useRouter()
 const toast = useToast()
@@ -113,7 +113,11 @@ const mucGiam = (d) => d.loaiGiamGiaApDung === 'PHAN_TRAM'
   ? `${Number(d.giaTriGiamGia)}%${d.soTienGiamToiDa ? ` (tối đa ${formatMoney(d.soTienGiamToiDa)})` : ''}`
   : formatMoney(d.giaTriGiamGia)
 const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
-const tinhTrang = (d) => !d.trangThai ? 'NGUNG' : d.ngayBatDau > today ? 'SAP_DIEN_RA' : d.ngayKetThuc < today ? 'DA_KET_THUC' : 'DANG_DIEN_RA'
+const tinhTrang = (d) => d.ngayKetThuc < today ? 'DA_KET_THUC' : !d.trangThai ? 'NGUNG' : d.ngayBatDau > today ? 'SAP_DIEN_RA' : 'DANG_DIEN_RA'
+const isTerminal = (d) => tinhTrang(d) === 'DA_KET_THUC'
+const switchTitle = (d) => d.trangThai
+  ? isTerminal(d) ? 'Đợt đã kết thúc; không thể thay đổi trạng thái' : 'Chuyển sang Ngừng hoạt động'
+  : isTerminal(d) ? 'Đợt đã kết thúc; không thể thay đổi trạng thái' : 'Chuyển sang Hoạt động'
 const filtered = computed(() => items.value.filter((d) => {
   const k = filters.keyword.trim().toLowerCase()
   if (k && !(d.ma || '').toLowerCase().includes(k) && !(d.tenDotGiamGia || '').toLowerCase().includes(k)) return false
@@ -133,9 +137,14 @@ const openDetail = async (d) => {
 
 const toggle = async (d, event) => {
   const tat = d.trangThai
+  if (isTerminal(d)) {
+    event.target.checked = Boolean(tat)
+    toast.error('Đợt giảm giá đã kết thúc, không thể thay đổi trạng thái.')
+    return
+  }
   const ok = await confirm({
     title: tat ? 'Ngừng hoạt động đợt giảm giá?' : 'Chuyển đợt giảm giá sang Hoạt động?',
-    message: tat ? 'Giá các sản phẩm trong đợt sẽ trở về giá bán gốc.' : 'Giá giảm sẽ áp dụng lại cho các sản phẩm trong đợt (nếu còn trong thời gian hiệu lực).',
+    message: tat ? 'Giá các sản phẩm trong đợt sẽ trở về giá bán gốc.' : 'Giá giảm sẽ được áp dụng cho các sản phẩm trong đợt.',
     details: [`${d.ma || ''} ${d.tenDotGiamGia}`],
     confirmText: tat ? 'Ngừng hoạt động' : 'Hoạt động',
     tone: tat ? 'warning' : 'info'

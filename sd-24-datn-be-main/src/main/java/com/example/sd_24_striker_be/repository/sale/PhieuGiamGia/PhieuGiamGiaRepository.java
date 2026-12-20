@@ -44,6 +44,7 @@ public interface PhieuGiamGiaRepository extends JpaRepository<PhieuGiamGia, Inte
     // Tìm phiếu giảm giá công khai đang hoạt động (cho client API)
     @Query("SELECT p FROM PhieuGiamGia p WHERE p.trangThai = true AND p.deleted = false " +
            "AND p.ngayBatDau <= :now AND p.ngayKetThuc >= :now " +
+           "AND (p.soLuongDung IS NULL OR p.soLuongDung > 0) " +
            "AND (p.riengTu = false OR p.riengTu IS NULL)")
     List<PhieuGiamGia> findActivePublicVouchers(@Param("now") Instant now);
 

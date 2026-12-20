@@ -41,4 +41,11 @@ public class ClientPaymentRequest {
     private String ghiChu; // Optional note
     
     private Integer voucherId; // Optional voucher ID
+
+    private Integer productVoucherId;
+
+    private Integer shippingVoucherId;
+
+    /** Distinguishes an explicit choice to clear both vouchers from an older client that omits them. */
+    private Boolean voucherSelectionProvided;
 }

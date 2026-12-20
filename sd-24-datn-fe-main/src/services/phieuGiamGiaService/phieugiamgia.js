@@ -136,7 +136,7 @@ export default {
     const actionText = isActive ? 'vô hiệu hóa' : 'kích hoạt';
 
     // Call API to toggle status (soft delete)
-    const response = await axios.put(`http://localhost:8080/api/phieu-giam-gia/delete/${coupon.id}`);
+    const response = await axios.put(`http://localhost:8085/api/phieu-giam-gia/delete/${coupon.id}`);
     
     // Kiểm tra phản hồi từ API
     if (typeof response.data === 'string') {

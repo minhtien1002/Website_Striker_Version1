@@ -111,6 +111,10 @@ const props = defineProps({
     isVisible: {
         type: Boolean,
         default: false
+    },
+    navigateOnFound: {
+        type: Boolean,
+        default: true
     }
 });
 
@@ -641,15 +645,18 @@ const searchInvoiceByCode = async (invoiceCode) => {
             // Emit success event
             emit('invoice-found', invoiceData);
 
-            // Auto-close modal and navigate after shorter delay
-            setTimeout(() => {
-                router.push({
-                    name: 'HoaDonChiTiet',
-                    params: { id: invoiceData.id },
-                    query: { highlight: invoiceData.ma }
-                });
+            if (props.navigateOnFound) {
+                setTimeout(() => {
+                    router.push({
+                        name: 'HoaDonChiTiet',
+                        params: { id: invoiceData.id },
+                        query: { highlight: invoiceData.ma }
+                    });
+                    closeModal();
+                }, 1000);
+            } else {
                 closeModal();
-            }, 1000); // Reduced from 1500ms to 1000ms
+            }
         } else {
             showStatus(`❌ Không tìm thấy hóa đơn với mã: ${invoiceCode}`, 'error');
 

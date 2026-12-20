@@ -11,14 +11,13 @@ const footerData = ref({
       { text: 'Chính sách bảo mật', url: '/privacy-policy' }
     ],
     'Hỗ trợ khách hàng': [
-      { text: 'Chính sách đổi trả', url: '/return-policy' },
       { text: 'Hướng dẫn mua hàng', url: '/how-to-buy' },
       { text: 'Chính sách thanh toán', url: '/payment-policy' },
       { text: 'Chính sách vận chuyển', url: '/shipping-policy' }
     ]
   },
   contact: {
-    address: 'Tòa nhà FPT Polytechnic., Cổng số 2, 13 P. Trịnh Văn Bô, Xuân Phương, Nam Từ Liêm, Hà Nội',
+    address: 'Tòa nhà FPT Polytechnic, Cổng số 2, 13 Trịnh Văn Bô, Xuân Phương, Nam Từ Liêm, Hà Nội',
     phone: '0971502422',
     email: 'support@striker.vn'
   },
@@ -44,6 +43,10 @@ const fetchData = async () => {
   }
 };
 
+const hideBrokenLogo = (event) => {
+  event.currentTarget.hidden = true
+}
+
 onMounted(() => {
   fetchData();
 });
@@ -55,9 +58,9 @@ onMounted(() => {
       <div class="st-footer__grid">
         <!-- Cột 1: Giới thiệu chung -->
         <div class="st-footer__col">
-          <div class="st-footer__brand">
-            <img src="@/assets/logo-trang.png" alt="STRIKER" class="st-footer__logo" />
-          </div>
+          <router-link to="/home" class="st-footer__brand" aria-label="STRIKER - Trang chủ">
+            <img src="@/assets/logo-trang.png" alt="STRIKER Authentic Sportswear" class="st-footer__logo" />
+          </router-link>
           <p class="st-footer__desc">
             Áo thể thao chính hãng, độc đáo và chuẩn phong độ. Cam kết chất lượng vải và dịch vụ tốt nhất cho khách hàng.
           </p>
@@ -100,7 +103,7 @@ onMounted(() => {
             :src="logo.src"
             :alt="logo.alt"
             loading="lazy"
-            onerror="this.src='https://placehold.co/100x40/d1d5db/374151?text=Logo';"
+            @error="hideBrokenLogo"
           />
         </div>
       </div>
@@ -112,9 +115,9 @@ onMounted(() => {
 /* Font Nunito đã được tải chung ở index.html, không cần @import font riêng ở đây nữa. */
 
 .st-footer {
-  --ink: #10141a;
-  --strike: #ff3b18;
-  --steel: #8c98a8;
+  --ink: #1c1917;
+  --strike: #a8372a;
+  --steel: #78716c;
   --line: rgba(255, 255, 255, 0.1);
   background: var(--ink);
   color: #b7c0cc;
@@ -128,10 +131,10 @@ onMounted(() => {
 
 .st-footer__brand { display: flex; align-items: center; gap: 0.6rem; }
 .st-footer__logo { height: 2.6rem; width: auto; }
-.st-footer__desc { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.88rem; line-height: 1.6; margin: 0; }
+.st-footer__desc { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.88rem; line-height: 1.6; margin: 0; }
 
-.st-footer__heading { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 1.05rem; letter-spacing: 0.03em; text-transform: uppercase; color: #fff; margin: 0; }
-.st-footer__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.88rem; }
+.st-footer__heading { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 1.05rem; letter-spacing: 0.03em; text-transform: uppercase; color: #fff; margin: 0; }
+.st-footer__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.88rem; }
 .st-footer__label { font-weight: 600; color: #d7dce3; }
 .st-footer__link { color: inherit; text-decoration: none; transition: color 0.2s ease; }
 .st-footer__link:hover { color: #fff; }
@@ -142,7 +145,14 @@ onMounted(() => {
 .st-footer__social:hover { color: var(--strike); }
 
 .st-footer__bottom { border-top: 1px solid var(--line); margin-top: 2.5rem; padding-top: 1.5rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; }
-.st-footer__copyright { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.85rem; margin: 0; }
+.st-footer__copyright { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.85rem; margin: 0; }
 .st-footer__logos { display: flex; align-items: center; gap: 1rem; }
 .st-footer__logos img { height: 2.5rem; object-fit: contain; }
+
+@media (max-width: 640px) {
+  .st-footer { padding-bottom: 5.5rem; }
+  .st-footer__bottom { align-items: flex-start; }
+  .st-footer__logos { width: 100%; min-width: 0; padding-right: 3.25rem; justify-content: flex-start; flex-wrap: wrap; gap: 0.65rem; }
+  .st-footer__logos img { flex: 1 1 5.5rem; width: auto; max-width: 7rem; height: 2rem; min-width: 5.5rem; }
+}
 </style>

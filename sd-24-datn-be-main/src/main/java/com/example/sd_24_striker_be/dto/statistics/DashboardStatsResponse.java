@@ -14,9 +14,15 @@ import java.util.List;
 @AllArgsConstructor
 public class DashboardStatsResponse {
     private BigDecimal totalRevenue;
+    /** Sum of completed partial return/exchange refunds; separate from gross invoice revenue. */
+    private BigDecimal totalRefunds;
     private Long totalOrders;
     private Long totalCustomers;
     private Long totalProducts;
+    /** Orders completed inside the requested report range. */
+    private Long completedOrders;
+    /** Active customer records created inside the requested report range. */
+    private Long newCustomers;
     
     // Today's stats for breadcrumb
     private BigDecimal todayRevenue;
@@ -25,6 +31,8 @@ public class DashboardStatsResponse {
     
     // Revenue trend data
     private List<RevenueDataPoint> revenueData;
+    /** Revenue grouped by date and source, used by the stacked sales-channel chart. */
+    private List<ChannelRevenueTrendPoint> channelRevenueData;
     
     // Category performance
     private List<CategoryPerformance> categoryData;

@@ -23,6 +23,7 @@ public class HoaDonDetailResponse {
     private String loaiDon;
     private Short trangThai;
     private String maGiamGia;
+    private String maGiamGiaPhiShip;
     private BigDecimal tienGiam;
     private Double phanTramGiam;
     private Timestamp ngayTao;
@@ -32,6 +33,10 @@ public class HoaDonDetailResponse {
     private String diaChiKhachHang;
     private String email;
     private String ghiChu;
+    private String donViVanChuyen;
+    private String maVanDon;
+    private String tenShipper;
+    private String sdtShipper;
     private BigDecimal tienSanPham;
     private BigDecimal tongTien;
     private BigDecimal tongTienSauGiam;
@@ -129,12 +134,17 @@ public class HoaDonDetailResponse {
             response = new HoaDonDetailResponse();
         }
 
-        public Builder withHoaDonInfo(HoaDon hoaDon, PhieuGiamGia phieuGiamGia) {
+        public Builder withHoaDonInfo(HoaDon hoaDon, PhieuGiamGia phieuGiamGia, PhieuGiamGia phieuGiamGiaPhiShip) {
             response.id = hoaDon.getId();
             response.maHoaDon = hoaDon.getMa();
             response.loaiDon = hoaDon.getLoaiDon();
             response.trangThai = hoaDon.getTrangThai();
+            if (phieuGiamGia != null && com.example.sd_24_striker_be.common.sale.VoucherCalculator.isShippingVoucher(phieuGiamGia)) {
+                if (phieuGiamGiaPhiShip == null) phieuGiamGiaPhiShip = phieuGiamGia;
+                phieuGiamGia = null;
+            }
             response.maGiamGia = phieuGiamGia != null ? phieuGiamGia.getMa() : null;
+            response.maGiamGiaPhiShip = phieuGiamGiaPhiShip != null ? phieuGiamGiaPhiShip.getMa() : null;
             // Tiền giảm THỰC TẾ của đơn = tổng trước giảm - tổng sau giảm. Trước đây lấy mức giảm
             // TỐI ĐA của phiếu (soTienGiamToiDa) nên đơn 150k giảm 10% (=15k) vẫn hiện "-100.000".
             BigDecimal tongTruocGiam = hoaDon.getTongTien() != null ? hoaDon.getTongTien() : BigDecimal.ZERO;
@@ -152,6 +162,10 @@ public class HoaDonDetailResponse {
             response.diaChiKhachHang = hoaDon.getDiaChiKhachHang();
             response.email = hoaDon.getEmail();
             response.ghiChu = hoaDon.getGhiChu();
+            response.donViVanChuyen = hoaDon.getDonViVanChuyen();
+            response.maVanDon = hoaDon.getMaVanDon();
+            response.tenShipper = hoaDon.getTenShipper();
+            response.sdtShipper = hoaDon.getSdtShipper();
             response.tienSanPham = hoaDon.getTienSanPham();
             response.tongTien = hoaDon.getTongTien();
             response.tongTienSauGiam = hoaDon.getTongTienSauGiam();

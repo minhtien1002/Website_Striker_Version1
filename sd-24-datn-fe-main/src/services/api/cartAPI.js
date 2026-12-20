@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:8080/api/gio-hang';
+const API_BASE_URL = 'http://localhost:8085/api/gio-hang';
 
 const cartAPI = {
   // Get cart by invoice ID

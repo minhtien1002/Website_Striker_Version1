@@ -1,10 +1,13 @@
 <script setup>
+import { ref } from 'vue'
 import { Icon } from '@iconify/vue'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import DataTable from '@/components/DataTable.vue'
 
 // Import the main composable
 import { useNhanVienLogic } from '@/services/nhanVienService/nhanVienComposable.js'
+
+const showAdvancedFilters = ref(false)
 
 // Use the composable to get all the logic and state
 const {
@@ -102,10 +105,10 @@ const getTabCount = getTabCountForTab
 
 <template>
   <div
-    class="min-h-screen flex flex-col font-roboto transition-colors duration-300">
+    class="people-management-page employee-management-page min-h-screen flex flex-col font-roboto transition-colors duration-300 text-left">
     <!-- Breadcrumb -->
     <Breadcrumb :items="breadcrumbItems" :actions="breadcrumbActions" :show-page-info="true"
-      page-title="Quản lý Nhân Viên" page-description="Quản lý và theo dõi tất cả nhân viên trong hệ thống"
+      page-title="Quản lý nhân viên" page-title-accent="nhân viên" page-description="Quản lý và theo dõi tất cả nhân viên trong hệ thống"
       page-icon="solar:users-group-two-rounded-bold-duotone" :page-stats="pageStats" />
 
     <div v-if="errorMessage"
@@ -117,20 +120,21 @@ const getTabCount = getTabCountForTab
     </div>
 
     <!-- Filter Section -->
-    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6 mb-6">
+    <div class="management-filter-card bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-4 md:p-5 mb-5 text-left">
       <div class="filter-header mb-4">
         <h3 class="filter-title">
           <Icon icon="solar:filter-bold-duotone" class="text-xl" />
           Bộ Lọc Nhân Viên
         </h3>
-        <button class="reset-filter-btn" @click="handleResetFilters">
-          Đặt lại bộ lọc
-        </button>
+        <div class="flex flex-wrap gap-2">
+          <button class="reset-filter-btn" type="button" :aria-expanded="showAdvancedFilters" @click="showAdvancedFilters = !showAdvancedFilters">{{ showAdvancedFilters ? 'Ẩn bộ lọc thêm' : 'Bộ lọc thêm' }}</button>
+          <button class="reset-filter-btn" type="button" @click="handleResetFilters">Đặt lại</button>
+        </div>
       </div>
 
       <div class="filter-content">
         <!-- First Row: Search and Status -->
-        <div class="filter-row mb-4">
+        <div class="filter-row">
           <div class="filter-group">
             <label class="filter-label">Tìm kiếm</label>
             <input v-model="tempFilters.search" type="text" placeholder="Tìm kiếm mã NV, tên nhân viên, SĐT..."
@@ -159,7 +163,7 @@ const getTabCount = getTabCountForTab
         </div>
 
         <!-- Second Row: Gender and Sort -->
-        <div class="filter-row">
+        <div v-if="showAdvancedFilters" class="filter-row pt-4 border-t border-gray-200 dark:border-gray-700">
           <div class="filter-group">
             <label class="filter-label">Giới tính</label>
             <select v-model="tempFilters.gioiTinh" class="filter-input" @change="handleApplyFilters">
@@ -183,8 +187,8 @@ const getTabCount = getTabCountForTab
     </div>
 
     <!-- Main Content -->
-    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg">
-      <div class="p-6">
+    <div class="management-list-card bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700">
+      <div class="p-4 md:p-5">
 
         <!-- Employee List Section -->
         <div class="employees-section">
@@ -241,8 +245,8 @@ const getTabCount = getTabCountForTab
             </template>
 
             <template #diaChi="{ item }">
-              {{ `${item.diaChiSoNhaTenDuong}, ${item.diaChiPhuongXa}, ${item.diaChiQuanHuyen}, ${item.diaChiTinhThanh}`
-              }}
+              {{ [item.diaChiSoNhaTenDuong, item.diaChiPhuongXa, item.diaChiQuanHuyen, item.diaChiTinhThanh]
+                .filter(part => part && String(part).trim() && String(part).trim().toLowerCase() !== 'null').join(', ') || '—' }}
             </template>
 
             <template #trangThai="{ item }">
@@ -282,6 +286,17 @@ const getTabCount = getTabCountForTab
           Thêm Nhân Viên Mới
         </h3>
         <form @submit.prevent="handleAddEmployee">
+          <div class="mb-4">
+            <label class="block text-sm font-medium mb-2">Email nhân viên *</label>
+            <input v-model="newEmployee.email" type="email" required
+              class="w-full border border-gray-300 rounded-xl p-3" />
+          </div>
+          <div class="mb-4">
+            <label class="block text-sm font-medium mb-2">Mật khẩu đăng nhập ban đầu *</label>
+            <input v-model="newEmployee.matKhau" type="password" minlength="8" required
+              autocomplete="new-password" class="w-full border border-gray-300 rounded-xl p-3"
+              placeholder="Ít nhất 8 ký tự; bàn giao riêng cho nhân viên" />
+          </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">Tên nhân viên <span
@@ -545,7 +560,6 @@ const getTabCount = getTabCountForTab
 
 <style scoped>
 @import 'vue-toastification/dist/index.css';
-@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap');
 
 :root {
   --primary-blue: #3b82f6;
@@ -557,7 +571,7 @@ const getTabCount = getTabCountForTab
 }
 
 .font-roboto {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
 }
 
 .card {

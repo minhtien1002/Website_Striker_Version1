@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 public class OrderItemResponse {
     private Integer id;
+    private Integer idChiTietSanPham;
     private String tenSanPham;
     private String maSanPham;
     private String anhSanPham;
@@ -39,6 +40,9 @@ public class OrderItemResponse {
     // Getters and Setters
     public Integer getId() { return id; }
     public void setId(Integer id) { this.id = id; }
+
+    public Integer getIdChiTietSanPham() { return idChiTietSanPham; }
+    public void setIdChiTietSanPham(Integer idChiTietSanPham) { this.idChiTietSanPham = idChiTietSanPham; }
 
     public String getTenSanPham() { return tenSanPham; }
     public void setTenSanPham(String tenSanPham) { this.tenSanPham = tenSanPham; }

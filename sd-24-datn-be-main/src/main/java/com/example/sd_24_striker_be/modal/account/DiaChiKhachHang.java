@@ -33,9 +33,8 @@ public class DiaChiKhachHang {
     @Column(name = "thanh_pho", nullable = false)
     private String thanhPho;
 
-    // SỬA DÒNG NÀY: Đổi false thành true để cho phép bỏ trống Quận/Huyện
     @Nationalized
-    @Column(name = "quan", nullable = true)
+    @Column(name = "quan", nullable = false)
     private String quan;
 
 

@@ -43,6 +43,11 @@ public interface BanHangClientService {
 
     HoaDonDetailResponse thanhToan(Integer hoaDonId, ClientPaymentRequest request);
 
+    HoaDonDetailResponse thanhToan(Integer hoaDonId, ClientPaymentRequest request, Integer authenticatedCustomerId);
+
+    /** Chỉ gọi sau khi backend đã xác thực chữ ký và số tiền trả về từ VNPay. */
+    HoaDonDetailResponse confirmVnPayPayment(Integer hoaDonId, java.math.BigDecimal verifiedAmount);
+
     /**
      * Khách tích chọn một phần giỏ hàng để thanh toán: các sản phẩm KHÔNG chọn được chuyển sang
      * một hóa đơn chờ (giỏ hàng) mới để giữ lại. Trả về id hóa đơn sẽ thanh toán và id giỏ còn lại (có thể null).
@@ -56,6 +61,8 @@ public interface BanHangClientService {
      * Update customer information in invoice (for pre-saving before VNPay)
      */
     void updateCustomerInfo(Integer hoaDonId, ClientPaymentRequest request);
+
+    void updateCustomerInfo(Integer hoaDonId, ClientPaymentRequest request, Integer authenticatedCustomerId);
 
     /**
      * Clear entire cart
@@ -77,10 +84,4 @@ public interface BanHangClientService {
      */
     HoaDonDetailResponse searchOrderByCode(String orderCode);
 
-    /**
-     * Khách hàng tự hủy đơn hàng.
-     * Chỉ cho phép hủy khi đơn hàng đang ở trạng thái Chờ xác nhận (1) hoặc Đã xác nhận (2).
-     * Chặn hủy nếu đơn đang ở trạng thái Chờ vận chuyển (3), Đang vận chuyển (4) hoặc Đã hoàn thành (5).
-     */
-    void huyDonHang(Integer hoaDonId, String lyDoHuy);
 }

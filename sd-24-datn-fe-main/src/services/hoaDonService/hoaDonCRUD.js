@@ -44,6 +44,7 @@ const mapBackendToFrontend = (backendInvoice) => {
       id: backendInvoice.trangThai,
       name: getStatusNameById(backendInvoice.trangThai)
     },
+    phuongThucThanhToan: backendInvoice.phuongThucThanhToan || null,
     tongTienThanhToan: backendInvoice.tongTienSauGiam || 0,
     ngayTao: backendInvoice.ngayTao,
     loaiDon: normalizeLoaiDon(backendInvoice.loaiDon),

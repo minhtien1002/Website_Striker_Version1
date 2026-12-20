@@ -27,6 +27,11 @@ public class CartItemResponse {
     private String urlAnhSanPham;
     private Integer soLuong;
     private BigDecimal gia;
+    /** Giá niêm yết hiện tại của biến thể, trước đợt giảm giá. */
+    private BigDecimal giaBanGoc;
+    /** Giá sau đợt giảm tốt nhất hiện hành, trước voucher tiền hàng. */
+    private BigDecimal giaSauDotGiam;
+    private String tenDotGiamGia;
     private BigDecimal thanhTien;
     private Integer soLuongTonKho;
     private LocalDateTime createdAt;

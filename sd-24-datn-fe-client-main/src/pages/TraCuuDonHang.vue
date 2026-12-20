@@ -1,5 +1,5 @@
 <template>
-  <div class="st-page">
+  <div class="st-page fg-order-lookup">
     <!-- Header -->
     <header class="st-head">
       <span class="st-head__jersey" aria-hidden="true">03</span>
@@ -9,16 +9,54 @@
           <span>Theo dõi đơn hàng</span>
         </div>
         <h1 class="st-display">TRA CỨU ĐƠN HÀNG</h1>
-        <p class="st-lead">Nhập mã đơn hàng để kiểm tra tình trạng và thông tin chi tiết đơn hàng của bạn.</p>
+        <p class="st-lead">Nhập mã hóa đơn để xem trạng thái, sản phẩm và thông tin giao nhận.</p>
       </div>
     </header>
 
     <div class="st-container st-body">
+      <!-- Search is available to both signed-in customers and guests. -->
+      <section class="st-search-panel" aria-labelledby="order-search-title">
+        <div class="st-search-panel__intro">
+          <span class="st-search-panel__icon" aria-hidden="true">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 4h8l4 4v12H4V4h4zm0 0v5h8V4M8 14h8m-8 3h5"></path>
+            </svg>
+          </span>
+          <div>
+            <h2 id="order-search-title" class="st-search-panel__title">Tra cứu bằng mã hóa đơn</h2>
+            <p class="st-search-panel__sub">Mã có trên hóa đơn hoặc thông tin xác nhận đặt hàng.</p>
+          </div>
+        </div>
+
+        <form @submit.prevent="searchOrder" class="st-search-form">
+          <label class="st-sr-only" for="order-code">Mã hóa đơn</label>
+          <div class="st-field st-search-form__field">
+            <svg class="st-field__icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+            </svg>
+            <input id="order-code" v-model="orderCode" type="text" required class="st-input" autocomplete="off"
+              placeholder="Ví dụ: HD000078">
+          </div>
+          <button type="submit" :disabled="isSearching || !orderCode.trim()" class="st-btn st-btn--primary st-search-form__submit">
+            <svg v-if="!isSearching" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+            </svg>
+            <span>{{ isSearching ? 'Đang tra cứu…' : 'Tra cứu đơn hàng' }}</span>
+          </button>
+        </form>
+        <p class="st-search-panel__hint">Bạn có thể tra cứu đơn online hoặc đơn mua tại cửa hàng bằng mã hóa đơn.</p>
+      </section>
+
       <!-- Logged-in Customer: Order History -->
-      <div v-if="isLoggedIn" class="st-panel">
+      <div v-if="isLoggedIn && !searchResult" class="st-panel">
         <div class="st-panel__head">
-          <h2 class="st-panel__title">Lịch sử đơn hàng của bạn</h2>
-          <p class="st-panel__sub">Tất cả đơn hàng bạn đã đặt</p>
+          <div>
+            <h2 class="st-panel__title">Đơn hàng của bạn</h2>
+            <p class="st-panel__sub">Lịch sử đơn hàng đã đặt gần đây</p>
+          </div>
+          <button type="button" class="st-history-refresh" :disabled="loading" @click="loadCustomerOrders">
+            {{ loading ? 'Đang tải…' : 'Làm mới' }}
+          </button>
         </div>
 
         <div v-if="loading" class="st-loading">
@@ -145,29 +183,6 @@
         </div>
       </div>
 
-      <!-- Guest User: Search Section -->
-      <div v-else class="st-panel">
-        <form @submit.prevent="searchOrder" class="st-form-stack">
-          <div class="st-form__field">
-            <label class="st-label">Mã đơn hàng *</label>
-            <div class="st-field">
-              <svg class="st-field__icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-              </svg>
-              <input v-model="orderCode" type="text" required class="st-input" placeholder="Nhập mã đơn hàng (VD: #DH001234)">
-            </div>
-            <p class="st-form__hint">Mã đơn hàng được gửi qua email sau khi đặt hàng thành công</p>
-          </div>
-
-          <div class="st-form__center">
-            <button type="submit" :disabled="isSearching || !orderCode.trim()" class="st-btn st-btn--primary st-btn--lg">
-              <span v-if="isSearching">Đang tìm kiếm...</span>
-              <span v-else>Tra cứu đơn hàng</span>
-            </button>
-          </div>
-        </form>
-      </div>
-
       <!-- Search Results -->
       <div v-if="searchResult" class="st-panel">
         <div v-if="searchResult.found" class="st-stack">
@@ -177,7 +192,10 @@
               <h2 class="st-result-head__code">{{ searchResult.order.orderNumber }}</h2>
               <p class="st-result-head__date">Đặt hàng ngày {{ searchResult.order.orderDate }}</p>
             </div>
-            <span :class="['st-status', getStatusClass(searchResult.order.status)]">{{ getStatusText(searchResult.order.status) }}</span>
+            <div class="st-result-head__right">
+              <span :class="['st-status', getStatusClass(searchResult.order.status)]">{{ getStatusText(searchResult.order.status) }}</span>
+              <button type="button" class="st-link-btn" @click="resetSearch">Tra cứu mã khác</button>
+            </div>
           </div>
 
           <!-- Order Progress -->
@@ -243,7 +261,12 @@
                 <h4 class="st-summary__label">Chi tiết đơn hàng</h4>
                 <p class="st-summary__line"><span>Loại đơn:</span> {{ searchResult.order.orderType }}</p>
                 <p v-if="searchResult.order.paymentDate" class="st-summary__line"><span>Ngày thanh toán:</span> {{ searchResult.order.paymentDate }}</p>
+                <p v-if="searchResult.order.carrier" class="st-summary__line"><span>Đơn vị vận chuyển:</span> {{ searchResult.order.carrier }}</p>
+                <p v-if="searchResult.order.shipperName" class="st-summary__line"><span>Shipper:</span> {{ searchResult.order.shipperName }}</p>
+                <p v-if="searchResult.order.shipperPhone" class="st-summary__line"><span>Số điện thoại shipper:</span> {{ searchResult.order.shipperPhone }}</p>
                 <p v-if="searchResult.order.trackingNumber" class="st-summary__line"><span>Mã vận đơn:</span> {{ searchResult.order.trackingNumber }}</p>
+                <p v-else-if="Number(searchResult.order.statusId) >= 3 && Number(searchResult.order.statusId) <= 4" class="st-summary__line"><span>Vận đơn:</span> Cửa hàng chưa cập nhật mã vận đơn.</p>
+                <p v-if="searchResult.order.trackingNumber" class="st-summary__hint">Mã vận đơn do cửa hàng cập nhật; trạng thái giao nhận chưa được đồng bộ trực tiếp từ hãng vận chuyển.</p>
                 <p v-if="searchResult.order.note" class="st-summary__line"><span>Ghi chú:</span> {{ searchResult.order.note }}</p>
               </div>
               <div>
@@ -251,6 +274,7 @@
                 <p class="st-summary__line"><span>Tiền sản phẩm:</span> {{ formatCurrency(searchResult.order.productAmount) }}</p>
                 <p class="st-summary__line"><span>Phí vận chuyển:</span> {{ formatCurrency(searchResult.order.shippingFee) }}</p>
                 <p v-if="searchResult.order.discountCode" class="st-summary__line"><span>Mã giảm giá:</span> {{ searchResult.order.discountCode }}</p>
+                <p v-if="searchResult.order.shippingDiscountCode" class="st-summary__line"><span>Mã giảm phí vận chuyển:</span> {{ searchResult.order.shippingDiscountCode }}</p>
                 <p class="st-summary__line st-summary__line--total"><span>Tổng tiền:</span> {{ formatCurrency(searchResult.order.totalAfterDiscount) }}</p>
               </div>
             </div>
@@ -279,11 +303,11 @@
         <h3 class="st-help__title">Cần hỗ trợ?</h3>
         <p class="st-help__desc">Nếu bạn không tìm thấy mã đơn hàng hoặc cần hỗ trợ thêm, vui lòng liên hệ với chúng tôi</p>
         <div class="st-help__actions">
-          <a href="tel:1900123456" class="st-btn">
+          <a href="tel:0971502422" class="st-btn">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
             </svg>
-            Hotline: 1900 123 456
+            Hotline: 0971 502 422
           </a>
           <a href="mailto:support@striker.vn" class="st-btn">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -303,6 +327,8 @@ import { useRoute } from 'vue-router'
 import { customerAPI } from '@/api/customerAPI'
 import authService from '@/services/authService.js'
 import { useToast } from 'vue-toastification'
+import { getShippingCarrierLabel } from '@/utils/shippingCarrier.js'
+import { imageUrl } from '@/services/productAPI.js'
 
 const route = useRoute()
 const orderCode = ref('')
@@ -312,6 +338,12 @@ const customerOrders = ref([])
 const loading = ref(false)
 const expandedOrder = ref(null)
 const toast = useToast()
+
+const cleanCustomerNote = (note) => {
+  const text = String(note || '').trim()
+  const normalized = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
+  return normalized === 'hoa don cho tu client' ? '' : text
+}
 
 // Hiện cả ngày lẫn giờ theo múi giờ Việt Nam (trước đây chỉ hiện ngày, và không chỉ rõ
 // timeZone nên có thể lệch giờ so với thực tế do backend trả thời gian dạng UTC).
@@ -334,7 +366,7 @@ const FALLBACK_IMAGE =
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
       <rect width="120" height="120" fill="#eef1f5"/>
       <path d="M45 32 L34 38 L38 51 L44 49 L44 88 L76 88 L76 49 L82 51 L86 38 L75 32 L66 36 A10 7 0 0 1 54 36 Z"
-            fill="none" stroke="#ff3b18" stroke-width="3" stroke-linejoin="round"/>
+            fill="none" stroke="#a8372a" stroke-width="3" stroke-linejoin="round"/>
     </svg>
   `)
 
@@ -449,26 +481,32 @@ const mapBackendStatus = (backendStatus) => {
 }
 
 // Generate timeline based on status
-const generateOrderTimeline = (status) => {
-  const timeline = [
-    { title: 'Đặt hàng thành công', description: 'Đơn hàng đã được tạo', date: new Date().toLocaleDateString('vi-VN'), completed: true }
-  ]
+const generateOrderTimeline = (rawStatus, createdAt) => {
+  const status = Number(rawStatus)
+  const createdDate = createdAt && !Number.isNaN(new Date(createdAt).getTime())
+    ? new Date(createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
+    : ''
+  const timeline = [{ title: 'Đơn hàng đã được tạo', description: 'Đơn hàng đã được ghi nhận.', date: createdDate, completed: true }]
+  const addStep = (title, description) => timeline.push({ title, description, completed: true })
 
-  if (status >= 2) {
-    timeline.push({ title: 'Xác nhận đơn hàng', description: 'Đơn hàng đã được xác nhận', date: new Date().toLocaleDateString('vi-VN'), completed: true })
+  if ([7, 8, 10].includes(status)) {
+    addStep(status === 7 ? 'Đơn hàng đang được xử lý' : 'Đơn hàng đã kết thúc', 'Trạng thái đơn hàng đã được cập nhật.')
+    return timeline
   }
 
-  if (status >= 3) {
-    timeline.push({ title: 'Đang chuẩn bị hàng', description: 'Sản phẩm đang được đóng gói', date: new Date().toLocaleDateString('vi-VN'), completed: true })
+  if (status === 6) {
+    addStep('Đơn hàng đã bị hủy', 'Đơn hàng này đã kết thúc và không tiếp tục xử lý.')
+    return timeline
   }
 
-  if (status >= 4) {
-    timeline.push({ title: 'Đang vận chuyển', description: 'Đơn hàng đang được giao', date: new Date().toLocaleDateString('vi-VN'), completed: true })
-  }
+  if ([2, 3, 4, 5, 9].includes(status)) addStep('Đã xác nhận', 'Cửa hàng đã xác nhận đơn hàng.')
+  if ([3, 4, 5, 9].includes(status)) addStep('Đang chuẩn bị hàng', 'Đơn hàng đã được chuyển sang khâu chuẩn bị.')
+  if ([4, 5, 9].includes(status)) addStep('Đang vận chuyển', 'Đơn hàng đã được bàn giao sang khâu giao nhận.')
 
-  if (status === 5) {
-    timeline.push({ title: 'Giao hàng thành công', description: 'Đơn hàng đã được giao thành công', date: new Date().toLocaleDateString('vi-VN'), completed: true })
-  }
+  if (status === 1) addStep('Chờ xác nhận', 'Cửa hàng đang chờ xác nhận đơn hàng.')
+  if (status === 3) addStep('Chờ vận chuyển', 'Đơn hàng đang chờ được bàn giao cho đơn vị vận chuyển.')
+  if (status === 5) addStep('Đã giao thành công', 'Đơn hàng đã được giao đến khách hàng.')
+  if (status === 9) addStep('Giao hàng chưa thành công', 'Đơn hàng chưa được giao thành công.')
 
   return timeline
 }
@@ -496,11 +534,14 @@ const toggleOrderDetails = (orderId) => {
 
 // Search order by code (for guest users)
 const searchOrder = async () => {
+  const code = orderCode.value.trim()
+  if (!code || isSearching.value) return
+
   isSearching.value = true
+  searchResult.value = null
 
   try {
-    // For guest users, search by order code
-    const response = await customerAPI.searchOrderByCode(orderCode.value.trim())
+    const response = await customerAPI.searchOrderByCode(code)
 
     if (response && response.success && response.data) {
       const order = response.data
@@ -519,15 +560,20 @@ const searchOrder = async () => {
           phoneNumber: order.soDienThoaiKhachHang || '',
           email: order.email || '',
           shippingAddress: order.diaChiKhachHang || 'Chưa có thông tin',
-          note: order.ghiChu || '',
+          note: cleanCustomerNote(order.ghiChu),
           productAmount: order.tienSanPham || 0,
           shippingFee: order.phiVanChuyen || 0,
           total: order.tongTien || 0,
           totalAfterDiscount: order.tongTienSauGiam || 0,
           discountCode: order.maGiamGia || null,
+          shippingDiscountCode: order.maGiamGiaPhiShip || null,
           staffCode: order.maNhanVien || null,
           staffName: order.tenNhanVien || null,
           trackingNumber: order.maVanDon || null,
+          carrier: getShippingCarrierLabel(order.donViVanChuyen) || null,
+          shipperName: order.tenShipper || null,
+          shipperPhone: order.sdtShipper || null,
+          statusId: order.trangThai,
           items: order.sanPhamChiTietInfos ? order.sanPhamChiTietInfos.map(item => {
             const imageUrl = getImageUrl(item.duongDan)
             console.log('Item duongDan:', item.duongDan, 'Final imageUrl:', imageUrl)
@@ -550,7 +596,7 @@ const searchOrder = async () => {
             price: order.tongTienSauGiam || 0,
             image: FALLBACK_IMAGE
           }],
-          timeline: generateOrderTimeline(order.trangThai)
+          timeline: generateOrderTimeline(order.trangThai, order.ngayTao)
         }
       }
       toast.success('Tìm thấy đơn hàng thành công!')
@@ -558,11 +604,11 @@ const searchOrder = async () => {
       // Không tìm thấy đơn hàng thật trên server - báo đúng như vậy, KHÔNG dò trong dữ
       // liệu mẫu giả (sampleOrders) rồi hiện nhầm thành đơn thật.
       searchResult.value = { found: false, order: null }
-      toast.error('Không tìm thấy đơn hàng với mã: ' + orderCode.value.trim())
+      toast.error('Không tìm thấy đơn hàng với mã: ' + code)
     }
   } catch (err) {
     console.error('Error searching order:', err)
-    toast.error('Không tìm thấy đơn hàng với mã: ' + orderCode.value.trim())
+    toast.error('Không tìm thấy đơn hàng với mã: ' + code)
     searchResult.value = { found: false, order: null }
   } finally {
     isSearching.value = false
@@ -604,8 +650,8 @@ onMounted(() => {
       }, 100)
     }
 
-    // Auto search if requested
-    if (autoSearch && !isLoggedIn.value) {
+    // Search the just-created invoice for both guests and signed-in customers.
+    if (autoSearch) {
       setTimeout(() => {
         searchOrder()
       }, 500) // Small delay to let UI settle
@@ -662,10 +708,10 @@ const getStatusText = (status) => {
     case 4: return 'Đang vận chuyển'
     case 5: return 'Đã hoàn thành'
     case 6: return 'Đã hủy'
-    case 7: return 'Yêu cầu hoàn hàng'
-    case 8: return 'Đã hoàn hàng'
+    case 7: return 'Đang xử lý'
+    case 8: return 'Đã kết thúc'
     case 9: return 'Giao thất bại'
-    case 10: return 'Đã hoàn kho'
+    case 10: return 'Đã kết thúc'
     default: {
       // Fallback for string status
       const texts = {
@@ -693,18 +739,9 @@ const getImageUrl = (imagePath) => {
     return FALLBACK_IMAGE
   }
 
-  // If it's already a complete URL
-  if (imagePath.startsWith('http')) {
-    return imagePath
-  }
-
-  // If it starts with /, it's relative to domain
-  if (imagePath.startsWith('/')) {
-    return `http://localhost:8080${imagePath}`
-  }
-
-  // Otherwise, assume it's a filename and prepend the uploads path
-  return `http://localhost:8080/uploads/${imagePath}`
+  return imageUrl(imagePath.startsWith('http') || imagePath.startsWith('/')
+    ? imagePath
+    : `/uploads/${imagePath}`)
 }
 
 // Handle image loading events
@@ -723,14 +760,14 @@ const handleImageLoad = (event) => {
 /* Font Nunito đã được tải chung ở index.html, không cần @import font riêng ở đây nữa. */
 
 .st-page {
-  --ink: #10141a;
-  --strike: #ff3b18;
-  --cobalt: #1b3bff;
+  --ink: #1c1917;
+  --strike: #a8372a;
+  --cobalt: #a8372a;
   --chalk: #ffffff;
-  --mist: #eef1f5;
-  --line: #dde3ea;
-  --steel: #8c98a8;
-  --slate: #4a5563;
+  --mist: #f5f5f4;
+  --line: #e7e5e4;
+  --steel: #78716c;
+  --slate: #57534e;
   --done: #0f7a3d;
   --work: #b45309;
   --ship: #1b3bff;
@@ -746,30 +783,48 @@ const handleImageLoad = (event) => {
   overflow: hidden;
   background: var(--ink);
   background-image: repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.022) 0 2px, transparent 2px 74px);
-  padding: 3rem 0 2.5rem;
+  padding: 2.25rem 0 2rem;
 }
 .st-head__jersey {
   position: absolute; top: 50%; right: 3rem; transform: translateY(-50%);
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 800;
+  font-family: 'Be Vietnam Pro', sans-serif; font-weight: 800;
   font-size: clamp(7rem, 16vw, 13rem); line-height: 0.8;
   color: transparent; -webkit-text-stroke: 2px rgba(255, 255, 255, 0.08);
   pointer-events: none; user-select: none;
 }
 .st-head__inner { position: relative; z-index: 1; }
-.st-eyebrow { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.8rem; font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--strike); }
+.st-eyebrow { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.8rem; font-family: 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--strike); }
 .st-eyebrow__bar { width: 2.5rem; height: 3px; background: var(--strike); }
-.st-display { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: clamp(2.25rem, 5vw, 3.5rem); line-height: 0.95; text-transform: uppercase; color: var(--chalk); margin: 0 0 0.6rem; }
-.st-lead { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 1rem; color: var(--steel); margin: 0; max-width: 34rem; }
+.st-display { font-family: 'Playfair Display', Georgia, serif; font-weight: 600; font-size: clamp(2.25rem, 5vw, 3.5rem); line-height: 1.05; text-transform: uppercase; color: var(--chalk); margin: 0 0 0.6rem; }
+.st-lead { font-family: 'Be Vietnam Pro', sans-serif; font-size: 1rem; color: #cbd5e1; margin: 0; max-width: 38rem; line-height: 1.6; }
 
 /* ===== Body ===== */
 .st-body { padding: 2.5rem 1.25rem 4rem; display: flex; flex-direction: column; gap: 1.5rem; }
 
-.st-panel { background: var(--chalk); border: 1px solid var(--line); padding: 1.75rem; }
-.st-panel__head { margin-bottom: 1.5rem; }
-.st-panel__title { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.5rem; text-transform: uppercase; color: var(--ink); margin: 0 0 0.2rem; }
-.st-panel__sub { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; color: var(--slate); margin: 0; font-size: 0.9rem; }
+.st-panel { background: var(--chalk); border: 1px solid var(--line); border-radius: 0.8rem; padding: 1.75rem; box-shadow: 0 8px 24px rgba(16, 20, 26, 0.04); }
+.st-panel__head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+.st-panel__title { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.5rem; text-transform: uppercase; color: var(--ink); margin: 0 0 0.2rem; }
+.st-panel__sub { font-family: 'Be Vietnam Pro', sans-serif; color: var(--slate); margin: 0; font-size: 0.9rem; }
+.st-history-refresh { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 0.5rem; background: #fff; color: var(--ink); padding: 0.65rem 0.9rem; font: 700 0.82rem 'Be Vietnam Pro', sans-serif; cursor: pointer; }
+.st-history-refresh:hover { border-color: var(--strike); color: var(--strike); }
+.st-history-refresh:disabled { opacity: 0.55; cursor: wait; }
 
-.st-loading { display: flex; flex-direction: column; align-items: center; gap: 1rem; padding: 3rem 1rem; font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; color: var(--slate); }
+/* Search panel */
+.st-search-panel { display: grid; grid-template-columns: minmax(14rem, 0.8fr) minmax(20rem, 1.4fr); align-items: center; gap: 1rem 2rem; background: #fff; border: 1px solid var(--line); border-radius: 0.8rem; padding: 1.5rem 1.75rem; box-shadow: 0 8px 24px rgba(16, 20, 26, 0.05); }
+.st-search-panel__intro { display: flex; align-items: center; gap: 0.9rem; }
+.st-search-panel__icon { display: grid; place-items: center; width: 3rem; height: 3rem; flex: 0 0 3rem; color: var(--strike); background: #f8efec; border-radius: 0.75rem; }
+.st-search-panel__icon svg { width: 1.45rem; height: 1.45rem; }
+.st-search-panel__title { margin: 0 0 0.2rem; color: var(--ink); font: 800 1.05rem 'Be Vietnam Pro', sans-serif; }
+.st-search-panel__sub, .st-search-panel__hint { margin: 0; color: var(--slate); font: 400 0.82rem/1.5 'Be Vietnam Pro', sans-serif; }
+.st-search-form { display: flex; gap: 0.65rem; min-width: 0; }
+.st-search-form__field { flex: 1; min-width: 0; }
+.st-search-form .st-input { min-height: 3rem; background: #f8fafc; border-radius: 0.55rem; }
+.st-search-form__submit { flex: 0 0 auto; justify-content: center; min-height: 3rem; border-radius: 0.55rem; white-space: nowrap; }
+.st-search-form__submit svg { width: 1rem; height: 1rem; }
+.st-search-panel__hint { grid-column: 2; margin-top: -0.65rem; color: var(--steel); }
+.st-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+.st-loading { display: flex; flex-direction: column; align-items: center; gap: 1rem; padding: 3rem 1rem; font-family: 'Be Vietnam Pro', sans-serif; color: var(--slate); }
 .st-spinner { width: 2.5rem; height: 2.5rem; border: 3px solid var(--line); border-top-color: var(--strike); border-radius: 50%; animation: st-spin 0.8s linear infinite; }
 @keyframes st-spin { to { transform: rotate(360deg); } }
 
@@ -778,41 +833,41 @@ const handleImageLoad = (event) => {
 .st-order { position: relative; background: var(--mist); border: 1px solid var(--line); border-left: 4px solid var(--ink); padding: 1.25rem; }
 .st-order--newest { border-left-color: var(--done); padding-top: 2.65rem; }
 .st-order--expanded { background: var(--chalk); }
-.st-order__flag { position: absolute; top: 1rem; right: 1rem; font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; background: var(--done); color: var(--chalk); padding: 0.25rem 0.7rem; border-radius: 999px; }
+.st-order__flag { position: absolute; top: 1rem; right: 1rem; font-family: 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; background: var(--done); color: var(--chalk); padding: 0.25rem 0.7rem; border-radius: 999px; }
 
 .st-order__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding-bottom: 0.9rem; margin-bottom: 0.9rem; border-bottom: 1px solid var(--line); }
-.st-order__code { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.2rem; color: var(--ink); margin: 0 0 0.15rem; }
-.st-order__meta { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.85rem; color: var(--steel); margin: 0; }
+.st-order__code { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.2rem; color: var(--ink); margin: 0 0 0.15rem; }
+.st-order__meta { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.85rem; color: var(--steel); margin: 0; }
 .st-order__top-right { text-align: right; }
-.st-order__price { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.15rem; color: var(--ink); margin: 0.35rem 0 0; }
+.st-order__price { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.15rem; color: var(--ink); margin: 0.35rem 0 0; }
 
-.st-status { display: inline-block; font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; padding: 0.28rem 0.65rem; white-space: nowrap; color: var(--chalk); background: var(--steel); }
+.st-status { display: inline-block; font-family: 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; padding: 0.28rem 0.65rem; white-space: nowrap; color: var(--chalk); background: var(--steel); }
 .st-status--done { background: var(--done); }
 .st-status--ship { background: var(--ship); }
 .st-status--work { background: var(--work); }
 .st-status--stop { background: var(--strike); }
 .st-status--wait { background: var(--steel); }
 
-.st-order__preview-title { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.9rem; text-transform: uppercase; color: var(--slate); margin: 0 0 0.75rem; }
+.st-order__preview-title { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.9rem; text-transform: uppercase; color: var(--slate); margin: 0 0 0.75rem; }
 .st-preview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.75rem; }
 .st-preview-item { display: flex; align-items: center; gap: 0.75rem; background: var(--chalk); border: 1px solid var(--line); padding: 0.6rem; }
 .st-preview-item__img { width: 2.75rem; height: 2.75rem; object-fit: cover; border: 1px solid var(--line); flex-shrink: 0; }
-.st-preview-item__name { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 600; font-size: 0.85rem; color: var(--ink); margin: 0; }
-.st-preview-item__variant { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.72rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--steel); margin: 0.1rem 0; }
-.st-preview-item__qty { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.75rem; color: var(--slate); margin: 0; }
-.st-order__more { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.82rem; color: var(--steel); text-align: center; margin: 0.75rem 0 0; }
+.st-preview-item__name { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 600; font-size: 0.85rem; color: var(--ink); margin: 0; }
+.st-preview-item__variant { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.72rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--steel); margin: 0.1rem 0; }
+.st-preview-item__qty { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.75rem; color: var(--slate); margin: 0; }
+.st-order__more { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.82rem; color: var(--steel); text-align: center; margin: 0.75rem 0 0; }
 
 .st-order__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--line); }
-.st-order__addr { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.85rem; color: var(--slate); }
-.st-expand-btn { display: inline-flex; align-items: center; gap: 0.4rem; font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--cobalt); background: transparent; border: none; cursor: pointer; padding: 0; }
+.st-order__addr { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.85rem; color: var(--slate); }
+.st-expand-btn { display: inline-flex; align-items: center; gap: 0.4rem; font-family: 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--cobalt); background: transparent; border: none; cursor: pointer; padding: 0; }
 .st-expand-btn svg { width: 1rem; height: 1rem; transition: transform 0.2s ease; }
 .st-expand-btn svg.is-flipped { transform: rotate(180deg); }
 
 .st-order__expanded { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 2px solid var(--ink); }
 .st-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.25rem; margin-bottom: 1.25rem; }
-.st-detail-block__title { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 1rem; letter-spacing: 0.03em; text-transform: uppercase; color: var(--ink); margin: 0 0 0.9rem; }
+.st-detail-block__title { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 1rem; letter-spacing: 0.03em; text-transform: uppercase; color: var(--ink); margin: 0 0 0.9rem; }
 .st-rows { display: flex; flex-direction: column; gap: 0.6rem; }
-.st-row { display: flex; justify-content: space-between; gap: 1rem; font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.88rem; }
+.st-row { display: flex; justify-content: space-between; gap: 1rem; font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.88rem; }
 .st-row__label { color: var(--slate); }
 .st-row__value { color: var(--ink); font-weight: 600; text-align: right; }
 
@@ -823,48 +878,50 @@ const handleImageLoad = (event) => {
 .st-item__img { width: 3.5rem; height: 3.5rem; object-fit: cover; border: 1px solid var(--line); flex-shrink: 0; }
 .st-item--lg .st-item__img { width: 5rem; height: 5rem; }
 .st-item__info { flex: 1; min-width: 0; }
-.st-item__name { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 600; color: var(--ink); margin: 0 0 0.2rem; }
-.st-item__code { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.8rem; color: var(--steel); margin: 0 0 0.35rem; }
+.st-item__name { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 600; color: var(--ink); margin: 0 0 0.2rem; }
+.st-item__code { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.8rem; color: var(--steel); margin: 0 0 0.35rem; }
 .st-item__tags { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.3rem; }
-.st-tag { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.7rem; letter-spacing: 0.05em; text-transform: uppercase; padding: 0.2rem 0.6rem; border-radius: 999px; background: var(--mist); color: var(--slate); }
+.st-tag { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.7rem; letter-spacing: 0.05em; text-transform: uppercase; padding: 0.2rem 0.6rem; border-radius: 999px; background: var(--mist); color: var(--slate); }
 .st-tag--cobalt { background: #eef0ff; color: var(--cobalt); }
 .st-tag--done { background: #eafbf1; color: var(--done); }
-.st-item__variant { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.85rem; color: var(--slate); margin: 0 0 0.3rem; }
-.st-item__desc { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.82rem; color: var(--steel); margin: 0 0 0.3rem; }
-.st-item__note { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.82rem; color: var(--work); margin: 0 0 0.3rem; }
+.st-item__variant { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.85rem; color: var(--slate); margin: 0 0 0.3rem; }
+.st-item__desc { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.82rem; color: var(--steel); margin: 0 0 0.3rem; }
+.st-item__note { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.82rem; color: var(--work); margin: 0 0 0.3rem; }
 .st-item__note span { font-weight: 700; }
-.st-item__qty { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.82rem; color: var(--slate); margin: 0; }
+.st-item__qty { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.82rem; color: var(--slate); margin: 0; }
 .st-item__price { text-align: right; white-space: nowrap; }
-.st-item__unit { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.78rem; color: var(--steel); margin: 0; }
-.st-item__total { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.05rem; color: var(--ink); margin: 0.2rem 0 0; }
+.st-item__unit { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.78rem; color: var(--steel); margin: 0; }
+.st-item__total { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.05rem; color: var(--ink); margin: 0.2rem 0 0; }
 
-.st-order__total-row { display: flex; align-items: baseline; justify-content: space-between; padding-top: 0.9rem; border-top: 2px solid var(--ink); font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--slate); }
-.st-order__total-row strong { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.4rem; letter-spacing: 0; color: var(--strike); }
+.st-order__total-row { display: flex; align-items: baseline; justify-content: space-between; padding-top: 0.9rem; border-top: 2px solid var(--ink); font-family: 'Be Vietnam Pro', sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--slate); }
+.st-order__total-row strong { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.4rem; letter-spacing: 0; color: var(--strike); }
 
 /* Empty */
 .st-empty { text-align: center; padding: 3.5rem 1.5rem; }
 .st-empty__icon { width: 3.5rem; height: 3.5rem; margin: 0 auto 1.25rem; color: var(--steel); }
-.st-empty__icon--danger { display: grid; place-items: center; background: #fff1ee; color: var(--strike); border-radius: 50%; }
+.st-empty__icon--danger { display: grid; place-items: center; background: #f8efec; color: var(--strike); border-radius: 50%; }
 .st-empty__icon--danger svg { width: 1.75rem; height: 1.75rem; }
-.st-empty__title { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.4rem; text-transform: uppercase; color: var(--ink); margin: 0 0 0.5rem; }
-.st-empty__hint { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; color: var(--slate); margin: 0 0 1.5rem; }
+.st-empty__title { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.4rem; text-transform: uppercase; color: var(--ink); margin: 0 0 0.5rem; }
+.st-empty__hint { font-family: 'Be Vietnam Pro', sans-serif; color: var(--slate); margin: 0 0 1.5rem; }
 
 /* Guest search form */
 .st-form-stack { display: flex; flex-direction: column; gap: 1.5rem; }
 .st-form__field { display: flex; flex-direction: column; gap: 0.5rem; }
-.st-label { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--slate); }
+.st-label { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--slate); }
 .st-field { position: relative; display: flex; align-items: center; }
 .st-field__icon { position: absolute; left: 1rem; width: 1.15rem; height: 1.15rem; color: var(--steel); pointer-events: none; }
-.st-input { width: 100%; font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 1rem; color: var(--ink); background: var(--mist); border: 1px solid var(--line); border-radius: 2px; padding: 0.9rem 1rem 0.9rem 2.9rem; }
+.st-input { width: 100%; font-family: 'Be Vietnam Pro', sans-serif; font-size: 1rem; color: var(--ink); background: var(--mist); border: 1px solid var(--line); border-radius: 2px; padding: 0.9rem 1rem 0.9rem 2.9rem; }
 .st-input:focus { outline: none; border-color: var(--strike); }
-.st-form__hint { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.82rem; color: var(--steel); margin: 0; }
+.st-form__hint { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.82rem; color: var(--steel); margin: 0; }
 .st-form__center { display: flex; justify-content: center; }
 
 /* Result panel */
 .st-stack { display: flex; flex-direction: column; gap: 1.75rem; }
 .st-result-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--line); }
-.st-result-head__code { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.6rem; color: var(--ink); margin: 0 0 0.2rem; }
-.st-result-head__date { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; color: var(--slate); margin: 0; }
+.st-result-head__code { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.6rem; color: var(--ink); margin: 0 0 0.2rem; }
+.st-result-head__date { font-family: 'Be Vietnam Pro', sans-serif; color: var(--slate); margin: 0; }
+.st-result-head__right { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 0.75rem; }
+.st-link-btn { border: 0; background: transparent; color: var(--cobalt); font: 700 0.82rem 'Be Vietnam Pro', sans-serif; text-decoration: underline; text-underline-offset: 0.15em; cursor: pointer; }
 
 /* Timeline */
 .st-timeline { display: flex; flex-direction: column; gap: 1.1rem; }
@@ -874,28 +931,29 @@ const handleImageLoad = (event) => {
 .st-timeline__dot svg { width: 0.7rem; height: 0.7rem; color: var(--chalk); }
 .st-timeline__body { flex: 1; }
 .st-timeline__head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.st-timeline__head h4 { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.9rem; color: var(--steel); margin: 0; }
+.st-timeline__head h4 { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.9rem; color: var(--steel); margin: 0; }
 .st-timeline__head h4.is-done { color: var(--ink); font-weight: 600; }
-.st-timeline__head span { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.78rem; color: var(--steel); }
-.st-timeline__body p { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.8rem; color: var(--steel); margin: 0.2rem 0 0; }
+.st-timeline__head span { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.78rem; color: var(--steel); }
+.st-timeline__body p { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.8rem; color: var(--steel); margin: 0.2rem 0 0; }
 .st-timeline__body p.is-done { color: var(--slate); }
 
 /* Summary */
 .st-summary { background: var(--mist); padding: 1.5rem; }
-.st-summary__label { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink); margin: 0 0 0.7rem; }
-.st-summary__line { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-size: 0.85rem; color: var(--slate); margin: 0 0 0.4rem; }
+.st-summary__label { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink); margin: 0 0 0.7rem; }
+.st-summary__line { font-family: 'Be Vietnam Pro', sans-serif; font-size: 0.85rem; color: var(--slate); margin: 0 0 0.4rem; }
+.st-summary__hint { margin: 0.2rem 0 0.65rem; color: var(--slate); font-size: 0.78rem; line-height: 1.5; }
 .st-summary__line span { font-weight: 600; color: var(--ink); }
 .st-summary__line--total { font-weight: 700; color: var(--ink); }
 .st-summary__staff { border-top: 1px solid var(--line); padding-top: 1rem; margin-top: 0.5rem; }
 
 /* Help */
 .st-help { text-align: center; background: var(--chalk); border: 1px solid var(--line); padding: 2.5rem 1.5rem; }
-.st-help__title { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.4rem; text-transform: uppercase; color: var(--ink); margin: 0 0 0.6rem; }
-.st-help__desc { font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; color: var(--slate); margin: 0 0 1.5rem; }
+.st-help__title { font-family: 'Be Vietnam Pro', sans-serif; font-weight: 800; font-size: 1.4rem; text-transform: uppercase; color: var(--ink); margin: 0 0 0.6rem; }
+.st-help__desc { font-family: 'Be Vietnam Pro', sans-serif; color: var(--slate); margin: 0 0 1.5rem; }
 .st-help__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
 
 /* Buttons */
-.st-btn { display: inline-flex; align-items: center; gap: 0.5rem; font-family: 'Nunito', 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.92rem; letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--line); border-radius: 2px; padding: 0.75rem 1.5rem; cursor: pointer; text-decoration: none; background: var(--chalk); color: var(--ink); transition: all 0.2s ease; }
+.st-btn { display: inline-flex; align-items: center; gap: 0.5rem; font-family: 'Be Vietnam Pro', sans-serif; font-weight: 700; font-size: 0.92rem; letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--line); border-radius: 2px; padding: 0.75rem 1.5rem; cursor: pointer; text-decoration: none; background: var(--chalk); color: var(--ink); transition: all 0.2s ease; }
 .st-btn svg { width: 1.1rem; height: 1.1rem; }
 .st-btn:hover { border-color: var(--ink); }
 .st-btn:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -908,6 +966,12 @@ const handleImageLoad = (event) => {
 
 /* Responsive */
 @media (max-width: 640px) {
+  .st-search-panel { grid-template-columns: 1fr; padding: 1.2rem; }
+  .st-search-panel__hint { grid-column: 1; margin-top: -0.5rem; }
+  .st-search-form { flex-direction: column; }
+  .st-search-form__submit { width: 100%; }
+  .st-panel__head { align-items: flex-start; }
+  .st-panel { padding: 1.15rem; }
   .st-head__jersey { opacity: 0.5; }
   .st-order__top { flex-direction: column; }
   .st-order__top-right { text-align: left; }
@@ -916,5 +980,37 @@ const handleImageLoad = (event) => {
 @media (prefers-reduced-motion: reduce) {
   .st-btn, .st-expand-btn svg { transition: none; }
   .st-spinner { animation: none; }
+}
+
+/* Keep the public order lookup in the same storefront visual language. */
+.fg-order-lookup { color: var(--fg-ink); background: var(--fg-paper); font-family: var(--fg-sans); }
+.fg-order-lookup .st-container { max-width: 1280px; }
+.fg-order-lookup .st-head { padding: 34px 0 22px; border-bottom: 1px solid var(--fg-line); background: var(--fg-paper); background-image: none; }
+.fg-order-lookup .st-head__jersey { color: transparent; -webkit-text-stroke: 1px rgb(168 55 42 / 12%); }
+.fg-order-lookup .st-display { margin: 0 0 7px; color: var(--fg-ink); font: 500 clamp(32px, 4.5vw, 48px)/1.1 var(--fg-serif); letter-spacing: -.025em; text-transform: none; }
+.fg-order-lookup .st-lead { color: var(--fg-muted); font-size: 13px; line-height: 1.7; }
+.fg-order-lookup .st-body { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(260px, .75fr); gap: 18px; padding: 20px 20px 64px; }
+.fg-order-lookup .st-search-panel, .fg-order-lookup .st-panel, .fg-order-lookup .st-result, .fg-order-lookup .st-help { border: 1px solid var(--fg-line); border-radius: 7px; background: #fff; box-shadow: 0 8px 24px rgb(28 25 23 / 3%); }
+.fg-order-lookup .st-search-panel { padding: 20px; }
+.fg-order-lookup .st-search-panel__icon { color: var(--fg-red); background: #faf1ef; }
+.fg-order-lookup .st-search-panel__title, .fg-order-lookup .st-panel__title { color: var(--fg-ink); font: 500 21px/1.3 var(--fg-serif); letter-spacing: 0; text-transform: none; }
+.fg-order-lookup .st-search-panel__sub, .fg-order-lookup .st-search-panel__hint { color: var(--fg-muted); font-size: 12px; line-height: 1.65; }
+.fg-order-lookup .st-input { min-height: 43px; border: 1px solid #d6d3d1; border-radius: 4px; color: var(--fg-ink); background: #fff; font: 13px var(--fg-sans); }
+.fg-order-lookup .st-input:focus { border-color: var(--fg-red); box-shadow: 0 0 0 2px rgb(168 55 42 / 10%); }
+.fg-order-lookup .st-btn { min-height: 42px; border-radius: 4px; font-size: 12px; letter-spacing: 0; text-transform: none; }
+.fg-order-lookup .st-btn--primary, .fg-order-lookup .st-btn--primary:hover { border-color: var(--fg-ink); color: #fff; background: var(--fg-ink); }
+.fg-order-lookup .st-help { padding: 20px; text-align: left; }
+.fg-order-lookup .st-help__title { color: var(--fg-ink); font: 500 21px/1.3 var(--fg-serif); text-transform: none; }
+.fg-order-lookup .st-help__desc { color: var(--fg-muted); font-size: 12px; line-height: 1.7; }
+.fg-order-lookup .st-help__actions { justify-content: flex-start; }
+.fg-order-lookup .st-order, .fg-order-lookup .st-detail-block, .fg-order-lookup .st-summary { border: 1px solid var(--fg-line); border-radius: 6px; background: #fff; }
+.fg-order-lookup .st-summary { background: var(--fg-paper); }
+.fg-order-lookup .st-order__code, .fg-order-lookup .st-result-head__code { color: var(--fg-ink); }
+.fg-order-lookup .st-link-btn { color: var(--fg-red); }
+
+@media (max-width: 760px) {
+  .fg-order-lookup .st-body { grid-template-columns: 1fr; gap: 14px; padding: 14px 16px 42px; }
+  .fg-order-lookup .st-head { padding: 26px 0 18px; }
+  .fg-order-lookup .st-search-panel { padding: 15px; }
 }
 </style>

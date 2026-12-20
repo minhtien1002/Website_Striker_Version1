@@ -5,8 +5,13 @@ import com.example.sd_24_striker_be.dto.sale.request.PhieuGiamGia.PhieuGiamGiaDT
 import com.example.sd_24_striker_be.dto.sale.response.PhieuGiamGia.PhieuGiamGiaDetailResponse;
 import com.example.sd_24_striker_be.modal.sale.PhieuGiamGia;
 import com.example.sd_24_striker_be.service.sale.impl.PhieuGiamGia.PhieuGiamGiaServices;
+import com.example.sd_24_striker_be.repository.bill.HoaDonRepository;
+import com.example.sd_24_striker_be.service.auth.StaffSessionService.StaffSession;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -16,9 +21,11 @@ import java.util.List;
 public class PhieuGiamGiaController {
 
     private final PhieuGiamGiaServices phieuGiamGiaService;
+    private final HoaDonRepository hoaDonRepository;
 
-    public PhieuGiamGiaController(PhieuGiamGiaServices phieuGiamGiaService) {
+    public PhieuGiamGiaController(PhieuGiamGiaServices phieuGiamGiaService, HoaDonRepository hoaDonRepository) {
         this.phieuGiamGiaService = phieuGiamGiaService;
+        this.hoaDonRepository = hoaDonRepository;
     }
 
     // ==================== GET ALL ====================
@@ -89,7 +96,9 @@ public class PhieuGiamGiaController {
     @PostMapping("/apply/{voucherId}/invoice/{invoiceId}")
     public ResponseEntity<?> applyVoucherToInvoice(
             @PathVariable Integer voucherId,
-            @PathVariable Integer invoiceId) {
+            @PathVariable Integer invoiceId,
+            HttpServletRequest request) {
+        requireEmployeeDraftOwnership(invoiceId, request);
         try {
             phieuGiamGiaService.applyVoucherToInvoice(invoiceId, voucherId);
             return ResponseEntity.ok("Áp dụng phiếu giảm giá thành công!");
@@ -100,12 +109,25 @@ public class PhieuGiamGiaController {
 
     // Xóa phiếu giảm giá khỏi hóa đơn
     @DeleteMapping("/remove/invoice/{invoiceId}")
-    public ResponseEntity<?> removeVoucherFromInvoice(@PathVariable Integer invoiceId) {
+    public ResponseEntity<?> removeVoucherFromInvoice(@PathVariable Integer invoiceId, HttpServletRequest request) {
+        requireEmployeeDraftOwnership(invoiceId, request);
         try {
             phieuGiamGiaService.removeVoucherFromInvoice(invoiceId);
             return ResponseEntity.ok("Xóa phiếu giảm giá thành công!");
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
+    private void requireEmployeeDraftOwnership(Integer invoiceId, HttpServletRequest request) {
+        StaffSession session = (StaffSession) request.getAttribute("staffSession");
+        if (session == null || session.roleLevel() != 2) return;
+        var invoice = hoaDonRepository.findById(invoiceId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hóa đơn chờ"));
+        if (invoice.getTrangThai() == null || invoice.getTrangThai() != 0
+                || invoice.getIdNhanVien() == null
+                || !session.employeeId().equals(invoice.getIdNhanVien().getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Chỉ được áp dụng phiếu cho hóa đơn chờ do mình tạo");
         }
     }
 

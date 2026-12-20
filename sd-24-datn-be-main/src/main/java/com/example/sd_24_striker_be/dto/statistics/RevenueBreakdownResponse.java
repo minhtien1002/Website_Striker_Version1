@@ -26,7 +26,7 @@ public class RevenueBreakdownResponse {
     private BigDecimal tongDoanhThu;
     private Long tongSoHoaDon;
 
-    /** Luôn gồm đủ 4 phần tử theo thứ tự TAI_QUAY, COD, CHUYEN_KHOAN, KHAC - kể cả khi bằng 0. */
+    /** Nguồn đơn: ONLINE, TAI_QUAY, KHAC; mỗi hóa đơn thuộc đúng một nguồn. */
     private List<PaymentChannelRevenue> theoKenh;
 
     /** Chi tiết tới từng kieu_thanh_toan, sắp xếp doanh thu giảm dần. */

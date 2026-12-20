@@ -21,6 +21,9 @@ public class AuthService {
     @Autowired
     private NhanVienRepository nhanVienRepository;
 
+    @Autowired
+    private StaffSessionService staffSessionService;
+
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     public LoginResponse login(LoginRequest loginRequest) {
@@ -86,11 +89,15 @@ public class AuthService {
             // Thông tin quyền hạn
             response.setTenQuyen(taiKhoan.getIdQuyenHan().getMa());
             response.setCapQuyenHan(capQuyenHan);
+            final Integer[] employeeId = {null};
             nhanVienRepository.findByIdTaiKhoan(taiKhoan).ifPresent(nv -> {
                 response.setNhanVienId(nv.getId());
                 response.setMaNhanVien(nv.getMa());
                 response.setTenNhanVien(nv.getTenNhanVien());
+                employeeId[0] = nv.getId();
             });
+
+            response.setSessionToken(staffSessionService.issue(taiKhoan.getId(), capQuyenHan, employeeId[0]));
 
             response.setSuccess(true);
             response.setMessage("Đăng nhập thành công");

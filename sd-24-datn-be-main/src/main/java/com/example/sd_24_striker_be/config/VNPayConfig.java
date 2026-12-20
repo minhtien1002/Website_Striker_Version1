@@ -30,6 +30,9 @@ public class VNPayConfig {
     @Value("${vnpay.return-url}")
     public String vnp_ReturnUrl;
 
+    @Value("${vnpay.client-return-url}")
+    public String vnp_ClientReturnUrl;
+
     public void validatePaymentConfiguration() {
         List<String> missing = new ArrayList<>();
         if (isBlank(vnp_PayUrl)) missing.add("vnpay.pay-url");

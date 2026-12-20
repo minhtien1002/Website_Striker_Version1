@@ -24,8 +24,9 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
             </svg>
           </div>
-          <h3 class="st-quick-card__title">FAQ</h3>
-          <p class="st-quick-card__desc">Câu hỏi thường gặp</p>
+          <h3 class="st-quick-card__title">HOTLINE</h3>
+          <a class="st-quick-card__desc" href="tel:0971502422">0971 502 422</a>
+          <small>Liên hệ cửa hàng</small>
         </div>
 
         <div class="st-quick-card">
@@ -34,8 +35,9 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path>
             </svg>
           </div>
-          <h3 class="st-quick-card__title">Live Chat</h3>
-          <p class="st-quick-card__desc">Trò chuyện trực tiếp</p>
+          <h3 class="st-quick-card__title">EMAIL</h3>
+          <a class="st-quick-card__desc" href="mailto:support@striker.vn">support@striker.vn</a>
+          <small>Hỗ trợ khách hàng</small>
         </div>
 
         <div class="st-quick-card">
@@ -44,8 +46,9 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
             </svg>
           </div>
-          <h3 class="st-quick-card__title">Email</h3>
-          <p class="st-quick-card__desc">Gửi email hỗ trợ</p>
+          <h3 class="st-quick-card__title">CỬA HÀNG</h3>
+          <p class="st-quick-card__desc">Tòa nhà FPT Polytechnic, 13 Trịnh Văn Bô, Hà Nội</p>
+          <small>Nam Từ Liêm, Hà Nội</small>
         </div>
 
         <div class="st-quick-card">
@@ -54,104 +57,113 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
             </svg>
           </div>
-          <h3 class="st-quick-card__title">Hotline</h3>
-          <p class="st-quick-card__desc">1900 1234</p>
+          <h3 class="st-quick-card__title">TRA CỨU ĐƠN HÀNG</h3>
+          <p class="st-quick-card__desc"><router-link to="/order-tracking">Theo dõi đơn hàng</router-link></p>
         </div>
       </div>
 
-      <!-- Contact Form -->
-      <div class="st-panel">
-        <h2 class="st-panel__title">Gửi yêu cầu hỗ trợ</h2>
-
-        <form class="st-form">
-          <div class="st-form__row">
-            <div class="st-form__field">
-              <label class="st-label">Họ và tên *</label>
-              <input type="text" class="st-input" placeholder="Nhập họ và tên">
-            </div>
-
-            <div class="st-form__field">
-              <label class="st-label">Email *</label>
-              <input type="email" class="st-input" placeholder="Nhập email">
-            </div>
-          </div>
-
-          <div class="st-form__row">
-            <div class="st-form__field">
-              <label class="st-label">Số điện thoại</label>
-              <input type="tel" class="st-input" placeholder="Nhập số điện thoại">
-            </div>
-
-            <div class="st-form__field">
-              <label class="st-label">Loại yêu cầu *</label>
-              <select class="st-select">
-                <option value="">Chọn loại yêu cầu</option>
-                <option value="order">Vấn đề về đơn hàng</option>
-                <option value="product">Thông tin sản phẩm</option>
-                <option value="payment">Vấn đề thanh toán</option>
-                <option value="shipping">Vận chuyển</option>
-                <option value="return">Đổi trả</option>
-                <option value="other">Khác</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="st-form__field">
-            <label class="st-label">Tiêu đề *</label>
-            <input type="text" class="st-input" placeholder="Nhập tiêu đề yêu cầu">
-          </div>
-
-          <div class="st-form__field">
-            <label class="st-label">Nội dung *</label>
-            <textarea rows="5" class="st-input st-textarea" placeholder="Mô tả chi tiết vấn đề của bạn..."></textarea>
-          </div>
-
-          <div class="st-form__field">
-            <label class="st-label">Đính kèm file</label>
-            <input type="file" multiple class="st-input">
-            <p class="st-form__hint">Hỗ trợ: JPG, PNG, PDF (tối đa 5MB mỗi file)</p>
-          </div>
-
-          <div class="st-form__actions">
-            <button type="submit" class="st-btn st-btn--primary">Gửi yêu cầu</button>
-          </div>
-        </form>
-      </div>
-
-      <!-- FAQ Section -->
-      <div class="st-faq">
-        <h2 class="st-faq__title">Câu hỏi thường gặp</h2>
-
-        <div class="st-faq__list">
+      <div class="fg-support-columns">
+        <section class="fg-support-info">
+          <!-- FAQ Section -->
+          <div class="st-faq">
+            <h2 class="st-faq__title">Câu hỏi thường gặp</h2>
+            <div class="st-faq__list">
           <div class="st-faq__item">
-            <button class="st-faq__question">
+            <button class="st-faq__question" type="button" @click="activeFaq = activeFaq === 0 ? -1 : 0">
               <span>Làm thế nào để theo dõi đơn hàng?</span>
-              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg :class="{ 'is-open': activeFaq === 0 }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
               </svg>
             </button>
-            <div class="st-faq__answer">
+            <div v-if="activeFaq === 0" class="st-faq__answer">
               Bạn có thể theo dõi đơn hàng bằng cách đăng nhập vào tài khoản và truy cập mục "Đơn hàng" hoặc sử dụng mã đơn hàng được gửi qua email.
             </div>
           </div>
 
           <div class="st-faq__item">
-            <button class="st-faq__question">
-              <span>Chính sách đổi trả như thế nào?</span>
-              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <button class="st-faq__question" type="button" @click="activeFaq = activeFaq === 1 ? -1 : 1">
+              <span>Thời gian giao hàng là bao lâu?</span>
+              <svg :class="{ 'is-open': activeFaq === 1 }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
               </svg>
             </button>
+            <div v-if="activeFaq === 1" class="st-faq__answer">Thời gian giao phụ thuộc địa chỉ, phương thức vận chuyển và tình trạng đơn. Theo dõi trạng thái và mã vận đơn trong mục Đơn hàng của tôi.</div>
+          </div>
+          <div class="st-faq__item">
+            <button class="st-faq__question" type="button" @click="activeFaq = activeFaq === 2 ? -1 : 2">
+              <span>Có thể thanh toán bằng phương thức nào?</span>
+              <svg :class="{ 'is-open': activeFaq === 2 }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+            </button>
+            <div v-if="activeFaq === 2" class="st-faq__answer">Ở bước đặt hàng, chọn VNPay hoặc thanh toán khi nhận hàng (COD) nếu phương thức đó đang được hệ thống cung cấp.</div>
+          </div>
+          <div class="st-faq__item">
+            <button class="st-faq__question" type="button" @click="activeFaq = activeFaq === 3 ? -1 : 3">
+              <span>Tôi cần hỗ trợ đổi hoặc trả sản phẩm</span>
+              <svg :class="{ 'is-open': activeFaq === 3 }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+            </button>
+            <div v-if="activeFaq === 3" class="st-faq__answer">Điều kiện và thao tác khả dụng phụ thuộc trạng thái đơn hàng. Nếu tài khoản chưa có thao tác phù hợp, hãy gửi yêu cầu hỗ trợ kèm mã đơn.</div>
+          </div>
+          <div class="st-faq__item">
+            <button class="st-faq__question" type="button" @click="activeFaq = activeFaq === 4 ? -1 : 4">
+              <span>Phiếu giảm giá được áp dụng như thế nào?</span>
+              <svg :class="{ 'is-open': activeFaq === 4 }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+            </button>
+            <div v-if="activeFaq === 4" class="st-faq__answer">Chọn phiếu còn hiệu lực và đáp ứng điều kiện ở giỏ hàng. Mã giảm trên sản phẩm và mã giảm phí vận chuyển là hai loại riêng.</div>
+          </div>
+            </div>
           </div>
 
-          <div class="st-faq__item">
-            <button class="st-faq__question">
-              <span>Thời gian giao hàng là bao lâu?</span>
-              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-              </svg>
-            </button>
-          </div>
+          <section class="fg-size-guide">
+            <h2>Bảng quy đổi kích cỡ</h2>
+            <div class="fg-size-table-wrap">
+              <table class="fg-size-table">
+                <thead><tr><th>Size</th><th>Chiều cao (cm)</th><th>Cân nặng (kg)</th><th>Vòng ngực (cm)</th></tr></thead>
+                <tbody>
+                  <tr><th>S</th><td>155–163</td><td>48–55</td><td>88</td></tr>
+                  <tr><th>M</th><td>163–170</td><td>55–63</td><td>94</td></tr>
+                  <tr><th>L</th><td>170–176</td><td>63–72</td><td>100</td></tr>
+                  <tr><th>XL</th><td>176–182</td><td>72–80</td><td>106</td></tr>
+                  <tr><th>XXL</th><td>182–188</td><td>80–90</td><td>112</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="fg-size-guide__note">Bảng tham khảo theo mẫu thiết kế; vui lòng xem thông tin kích cỡ cụ thể trên từng sản phẩm.</p>
+          </section>
+        </section>
+
+        <!-- Contact Form -->
+        <div class="st-panel">
+          <h2 class="st-panel__title">Gửi yêu cầu hỗ trợ</h2>
+
+          <form class="st-form" @submit.prevent="submitSupport">
+            <div class="st-form__field">
+              <label class="st-label">Họ và tên *</label>
+              <input v-model.trim="supportForm.name" type="text" class="st-input" placeholder="Nhập họ và tên" required>
+            </div>
+            <div class="st-form__field">
+              <label class="st-label">Số điện thoại *</label>
+              <input v-model.trim="supportForm.phone" type="tel" class="st-input" placeholder="Nhập số điện thoại" required>
+            </div>
+            <div class="st-form__field">
+              <label class="st-label">Chủ đề</label>
+              <select v-model="supportForm.type" class="st-select">
+                <option value="">Chọn chủ đề</option>
+                <option value="Đơn hàng">Đơn hàng</option>
+                <option value="Đổi / trả hàng">Đổi / trả hàng</option>
+                <option value="Sản phẩm">Sản phẩm</option>
+                <option value="Thanh toán">Thanh toán</option>
+                <option value="Khác">Khác</option>
+              </select>
+            </div>
+            <div class="st-form__field">
+              <label class="st-label">Nội dung *</label>
+              <textarea v-model.trim="supportForm.message" rows="5" class="st-input st-textarea" placeholder="Mô tả vấn đề bạn gặp phải..." required></textarea>
+            </div>
+            <div class="st-form__actions">
+              <button type="submit" class="st-btn st-btn--primary">Gửi yêu cầu</button>
+              <p class="st-form__hint">Email hỗ trợ sẽ mở sẵn nội dung; vui lòng kiểm tra và nhấn Gửi trong ứng dụng email.</p>
+            </div>
+          </form>
         </div>
       </div>
     </div>
@@ -159,21 +171,29 @@
 </template>
 
 <script setup>
-// Trang hỗ trợ khách hàng STRIKER
+import { reactive, ref } from 'vue'
+
+const activeFaq = ref(0)
+const supportForm = reactive({ name: '', phone: '', type: '', message: '' })
+const submitSupport = () => {
+  const subject = `[STRIKER hỗ trợ] ${supportForm.type || 'Yêu cầu hỗ trợ'}`
+  const body = [`Họ tên: ${supportForm.name}`, `Điện thoại: ${supportForm.phone || 'Không cung cấp'}`, `Chủ đề: ${supportForm.type || 'Khác'}`, '', supportForm.message].join('\n')
+  window.location.href = `mailto:support@striker.vn?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+}
 </script>
 
 <style scoped>
 /* Font Nunito đã được tải chung ở index.html, không cần @import font riêng ở đây nữa. */
 
 .st-page {
-  --ink: #10141a;
-  --strike: #ff3b18;
-  --cobalt: #1b3bff;
+  --ink: #1c1917;
+  --strike: #a8372a;
+  --cobalt: #a8372a;
   --chalk: #ffffff;
-  --mist: #eef1f5;
-  --line: #dde3ea;
-  --steel: #8c98a8;
-  --slate: #4a5563;
+  --mist: #f5f5f4;
+  --line: #e7e5e4;
+  --steel: #78716c;
+  --slate: #57534e;
   min-height: 100vh;
   background: var(--mist);
 }
@@ -199,7 +219,7 @@
   top: 50%;
   right: 3rem;
   transform: translateY(-50%);
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: clamp(7rem, 16vw, 13rem);
   line-height: 0.8;
@@ -219,7 +239,7 @@
   align-items: center;
   gap: 0.75rem;
   margin-bottom: 0.8rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.85rem;
   letter-spacing: 0.22em;
@@ -234,17 +254,17 @@
 }
 
 .st-display {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
-  font-weight: 800;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 600;
   font-size: clamp(2.25rem, 5vw, 3.5rem);
-  line-height: 0.95;
+  line-height: 1.05;
   text-transform: uppercase;
   color: var(--chalk);
   margin: 0 0 0.6rem;
 }
 
 .st-lead {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 1rem;
   color: var(--steel);
   margin: 0;
@@ -289,7 +309,7 @@
 .st-quick-card__icon svg { width: 1.5rem; height: 1.5rem; }
 
 .st-quick-card__title {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 1.05rem;
   letter-spacing: 0.04em;
@@ -299,7 +319,7 @@
 }
 
 .st-quick-card__desc {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.85rem;
   color: var(--slate);
   margin: 0;
@@ -314,7 +334,7 @@
 }
 
 .st-panel__title {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 1.6rem;
   text-transform: uppercase;
@@ -333,7 +353,7 @@
 .st-form__field { display: flex; flex-direction: column; gap: 0.5rem; }
 
 .st-label {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.82rem;
   letter-spacing: 0.08em;
@@ -344,7 +364,7 @@
 .st-input,
 .st-select {
   width: 100%;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.92rem;
   color: var(--ink);
   background: var(--chalk);
@@ -362,7 +382,7 @@
 }
 
 .st-form__hint {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.78rem;
   color: var(--steel);
   margin: 0.35rem 0 0;
@@ -374,7 +394,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 700;
   font-size: 0.95rem;
   letter-spacing: 0.1em;
@@ -401,7 +421,7 @@
 
 /* FAQ */
 .st-faq__title {
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 800;
   font-size: 1.6rem;
   text-transform: uppercase;
@@ -423,7 +443,7 @@
   justify-content: space-between;
   gap: 1rem;
   padding: 1.1rem 1.25rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-weight: 600;
   font-size: 0.95rem;
   color: var(--ink);
@@ -439,7 +459,7 @@
 
 .st-faq__answer {
   padding: 0 1.25rem 1.1rem;
-  font-family: 'Nunito', 'Be Vietnam Pro', sans-serif;
+  font-family: 'Be Vietnam Pro', sans-serif;
   font-size: 0.9rem;
   color: var(--slate);
 }

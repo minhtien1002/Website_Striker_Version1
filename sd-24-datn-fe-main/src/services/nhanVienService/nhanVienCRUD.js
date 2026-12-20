@@ -83,9 +83,9 @@ export const createEmployee = async (employeeData, toast) => {
       
       // TaiKhoan fields - let backend auto-generate username
       tenDangNhap: null, // Let backend generate from name and birthdate
-      email: employeeData.email || `${employeeData.tenNhanVien.toLowerCase().replace(/\s+/g, '')}@company.com`,
+      email: employeeData.email,
       soDienThoai: employeeData.soDienThoai,
-      matKhau: '123456', // Default password
+      matKhau: employeeData.matKhau,
       idQuyenHan: 2 // Default role ID for employee
     }
     

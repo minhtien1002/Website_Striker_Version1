@@ -1,7 +1,6 @@
 import axios from 'axios'
 import authService from './authService.js'
-
-const API_BASE_URL = 'http://localhost:8080/api'
+import { API_BASE_URL } from '../config/api.js'
 
 // Create axios instance with default config
 const apiClient = axios.create({
@@ -55,7 +54,9 @@ export const cartAPI = {
       return response.data
     } catch (error) {
       console.error('Error adding to cart:', error)
-      throw new Error(error.response?.data || 'Không thể thêm sản phẩm vào giỏ hàng')
+      // Giữ AxiosError để CartService có thể nhận diện invoice cũ (400/404),
+      // tạo hóa đơn chờ mới rồi thử thêm lại thay vì mắc kẹt ở hóa đơn đã hủy.
+      throw error
     }
   },
 
@@ -80,7 +81,7 @@ export const cartAPI = {
         return null // Giỏ hàng trống - không phải lỗi
       }
       console.error('Error fetching cart:', error)
-      throw new Error(error.response?.data || 'Lỗi kết nối khi tải giỏ hàng')
+      throw error
     }
   },
 
@@ -179,13 +180,14 @@ export class CartService {
     // Khách đã đăng nhập với vai trò khách hàng: dùng đúng customerId của họ.
     // KHÔNG fallback về 1 (khách lẻ) khi đã đăng nhập — làm vậy sẽ gộp nhầm
     // giỏ hàng của họ vào giỏ hàng dùng chung của "khách lẻ" mặc định.
-    if (authService.isAuthenticated() && authService.isCustomer()) {
+    if (authService.isAuthenticated()) {
       const user = authService.getUser()
       if (user?.customerId) {
         return user.customerId
       }
-      console.warn('Tài khoản đã đăng nhập nhưng thiếu customerId — kiểm tra lại liên kết tài khoản/khách hàng.')
-      return null
+      if (authService.isCustomer()) {
+        throw new Error('Tài khoản khách hàng chưa có mã hồ sơ. Vui lòng đăng xuất rồi đăng nhập lại.')
+      }
     }
 
     // Khách chưa đăng nhập (guest): trả về null để backend tự tạo một hóa đơn
@@ -193,38 +195,75 @@ export class CartService {
     return null
   }
 
+  get currentInvoiceOwner() {
+    const customerId = this.customerId
+    return customerId ? `customer:${customerId}` : 'guest'
+  }
+
+  setCurrentInvoice(invoiceId) {
+    if (!invoiceId) return
+    localStorage.setItem('currentInvoiceId', invoiceId)
+    localStorage.setItem('currentInvoiceOwner', this.currentInvoiceOwner)
+  }
+
+  clearCurrentInvoice() {
+    localStorage.removeItem('currentInvoiceId')
+    localStorage.removeItem('currentInvoiceOwner')
+  }
+
+  ensureCurrentInvoiceOwner() {
+    if (!this.currentInvoiceId) return false
+    const storedOwner = localStorage.getItem('currentInvoiceOwner')
+    if (!storedOwner) return null // Giỏ cũ: cần xác minh với API trước khi quyết định.
+    if (storedOwner === this.currentInvoiceOwner) return true
+
+    // Phiên bản cũ không lưu chủ giỏ hàng, nên không thể tái sử dụng an toàn
+    // ID còn sót từ phiên khách/phiên đăng nhập khác.
+    this.clearCurrentInvoice()
+    return false
+  }
+
+  cartBelongsToCurrentUser(cart) {
+    const expectedCustomerId = this.customerId
+    const actualCustomerId = cart?.idKhachHang
+    if (expectedCustomerId == null) {
+      const isGuestCart = actualCustomerId == null ||
+        String(cart?.tenKhachHang || '').trim().toLocaleLowerCase('vi') === 'khách lẻ'
+      return isGuestCart
+    }
+    return Number(actualCustomerId) === Number(expectedCustomerId)
+  }
+
+  isDraftCart(cart) {
+    // Backend cũ chưa trả trạng thái; khi có trường này, chỉ nhận hóa đơn chờ (0).
+    return cart?.trangThaiHoaDon == null || Number(cart.trangThaiHoaDon) === 0
+  }
+
   // Lấy hoặc tạo hóa đơn chờ
   async getOrCreatePendingInvoice() {
     try {
-      if (!this.currentInvoiceId) {
-        console.log('Creating pending invoice with customerId:', this.customerId)
-        console.log('User authentication status:', {
-          isAuthenticated: authService.isAuthenticated(),
-          isCustomer: authService.isCustomer(),
-          user: authService.getUser()
-        })
-        
-        const invoiceData = await cartAPI.createPendingInvoice(this.customerId)
-        localStorage.setItem('currentInvoiceId', invoiceData.id)
-        return invoiceData
-      }
-
-      // Kiểm tra hóa đơn hiện tại có tồn tại không
-      try {
-        const cart = await cartAPI.getCart(this.currentInvoiceId)
-        if (cart) {
-          return { id: this.currentInvoiceId }
+      const ownerState = this.ensureCurrentInvoiceOwner()
+      if (this.currentInvoiceId && ownerState !== false) {
+        const currentId = this.currentInvoiceId
+        let cart = null
+        try {
+          cart = await cartAPI.getCart(currentId)
+        } catch (error) {
+          if (![400, 404].includes(error.response?.status)) throw error
         }
-      } catch (error) {
-        // Nếu hóa đơn không tồn tại (404 hoặc 400), clear localStorage và tạo mới
-        console.log('Invoice not found, clearing localStorage and creating new one...')
-        localStorage.removeItem('currentInvoiceId')
-        const invoiceData = await cartAPI.createPendingInvoice(this.customerId)
-        localStorage.setItem('currentInvoiceId', invoiceData.id)
-        return invoiceData
+        if (cart && this.cartBelongsToCurrentUser(cart) && this.isDraftCart(cart)) {
+          // Lưu dấu chủ sở hữu cho các lần tải tiếp theo; tương thích giỏ tạo trước bản vá.
+          this.setCurrentInvoice(currentId)
+          return { id: currentId }
+        }
       }
 
-      return { id: this.currentInvoiceId }
+      // Không tái sử dụng hóa đơn đã thanh toán, đã hủy, không còn tồn tại,
+      // hoặc thuộc khách hàng/phiên khác.
+      this.clearCurrentInvoice()
+      const invoiceData = await cartAPI.createPendingInvoice(this.customerId)
+      this.setCurrentInvoice(invoiceData.id)
+      return invoiceData
     } catch (error) {
       console.error('Error getting or creating pending invoice:', error)
       throw error
@@ -248,10 +287,16 @@ export class CartService {
     } catch (error) {
       console.error('Error adding to cart:', error)
       
-      // Nếu lỗi 400/404 (invoice không tồn tại), thử tạo lại và add lần nữa
-      if (error.response?.status === 400 || error.response?.status === 404) {
+      const responseMessage = error.response?.data?.message || error.response?.data || ''
+      const staleInvoice = error.response?.status === 404 || (
+        error.response?.status === 400 &&
+        /hóa đơn này không phải hóa đơn chờ|không tìm thấy hóa đơn/i.test(String(responseMessage))
+      )
+      // Chỉ tạo hóa đơn mới khi invoice cũ không còn là bản nháp; lỗi tồn kho
+      // hoặc sản phẩm ngừng bán phải giữ nguyên giỏ hiện tại.
+      if (staleInvoice) {
         console.log('Invoice may be invalid, recreating and retrying...')
-        localStorage.removeItem('currentInvoiceId')
+        this.clearCurrentInvoice()
         await this.getOrCreatePendingInvoice()
         
         const productData = {
@@ -276,9 +321,22 @@ export class CartService {
         return null
       }
 
+      const ownerState = this.ensureCurrentInvoiceOwner()
+      if (ownerState === false) return null
+
       console.log('CartService getting cart with invoiceId:', this.currentInvoiceId)
       console.log('CartService calling API endpoint:', `/ban-hang-client/gio-hang/${this.currentInvoiceId}`)
       const cart = await cartAPI.getCart(this.currentInvoiceId)
+      if (!cart) return null
+      if (!this.cartBelongsToCurrentUser(cart)) {
+        this.clearCurrentInvoice()
+        return null
+      }
+      if (!this.isDraftCart(cart)) {
+        this.clearCurrentInvoice()
+        return null
+      }
+      if (ownerState === null) this.setCurrentInvoice(this.currentInvoiceId)
       console.log('CartService received cart data:', cart)
       console.log('CartService cart.items:', cart?.items)
       console.log('CartService cart.totalItems:', cart?.totalItems)
@@ -344,8 +402,7 @@ export class CartService {
       await cartAPI.clearCart(this.currentInvoiceId)
       
       // Reset local storage
-      localStorage.removeItem('currentInvoiceId')
-      this.currentInvoiceId = null
+      this.clearCurrentInvoice()
     } catch (error) {
       console.error('Error clearing cart:', error)
       throw error
@@ -362,8 +419,7 @@ export class CartService {
       const result = await cartAPI.processPayment(this.currentInvoiceId, paymentData)
       
       // Reset giỏ hàng sau khi thanh toán thành công
-      localStorage.removeItem('currentInvoiceId')
-      this.currentInvoiceId = null
+      this.clearCurrentInvoice()
       
       return result
     } catch (error) {

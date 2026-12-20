@@ -1,25 +1,15 @@
 import axios from 'axios';
+import { attachAuthToken } from '@/services/authHttp.js'
 import { getStatusName, normalizeLoaiDon } from '@/services/hoaDonService/hoaDonStatus.js';
 
 const api = axios.create({
-    baseURL: 'http://localhost:8080/api',
+    baseURL: 'http://localhost:8085/api',
     timeout: 30000,
     headers: {
         'Content-Type': 'application/json'
     }
 });
-
-// Add request interceptor for authentication
-api.interceptors.request.use(
-    (config) => {
-        const token = localStorage.getItem('token');
-        if (token) {
-            config.headers.Authorization = `Bearer ${token}`;
-        }
-        return config;
-    },
-    (error) => Promise.reject(error)
-);
+attachAuthToken(api)
 
 // Add response interceptor for error handling
 api.interceptors.response.use(
@@ -65,6 +55,7 @@ export const mapHoaDonDetailToFrontend = (backendData) => {
 
         // Discount info
         maGiamGia: backendData.maGiamGia,
+        maGiamGiaPhiShip: backendData.maGiamGiaPhiShip,
         tienGiam: backendData.tienGiam,
         phanTramGiam: backendData.phanTramGiam,
 
@@ -82,6 +73,10 @@ export const mapHoaDonDetailToFrontend = (backendData) => {
 
         // Notes and amounts
         ghiChu: backendData.ghiChu,
+        donViVanChuyen: backendData.donViVanChuyen || '',
+        maVanDon: backendData.maVanDon || '',
+        tenShipper: backendData.tenShipper || '',
+        sdtShipper: backendData.sdtShipper || '',
         tienSanPham: backendData.tienSanPham,
         tongTien: backendData.tongTien,
         tongTienThanhToan: backendData.tongTienSauGiam, // Map to frontend field name
@@ -112,7 +107,7 @@ export const mapHoaDonDetailToFrontend = (backendData) => {
  * @param {string} ghiChu - Note for the status update (optional)
  * @returns {Promise} API response with updated invoice data
  */
-export const updateHoaDonStatus = async (id, trangThai, idNhanVien = null, ghiChu = null) => {
+export const updateHoaDonStatus = async (id, trangThai, idNhanVien = null, ghiChu = null, shipping = null) => {
     try {
         const params = new URLSearchParams();
         params.append('trangThai', trangThai.toString());
@@ -122,6 +117,10 @@ export const updateHoaDonStatus = async (id, trangThai, idNhanVien = null, ghiCh
         if (ghiChu && ghiChu.trim()) {
             params.append('ghiChu', ghiChu.trim());
         }
+        if (shipping?.donViVanChuyen?.trim()) params.append('donViVanChuyen', shipping.donViVanChuyen.trim());
+        if (shipping?.maVanDon?.trim()) params.append('maVanDon', shipping.maVanDon.trim());
+        if (shipping?.tenShipper?.trim()) params.append('tenShipper', shipping.tenShipper.trim());
+        if (shipping?.sdtShipper?.trim()) params.append('sdtShipper', shipping.sdtShipper.trim());
 
         const response = await api.put(`/hoa-don/${id}/update-status?${params.toString()}`);
         return response.data;

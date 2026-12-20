@@ -35,6 +35,7 @@ public abstract class ThuocTinhController<T extends ThuocTinh> {
     public static class ThuocTinhRequest {
         private String ten;
         private String moTa;
+        private String maMauSacHex;
 
         public ThuocTinhRequest() {
         }
@@ -52,6 +53,10 @@ public abstract class ThuocTinhController<T extends ThuocTinh> {
             return moTa;
         }
 
+        public String maMauSacHex() {
+            return maMauSacHex;
+        }
+
         public String getTen() {
             return ten;
         }
@@ -66,6 +71,14 @@ public abstract class ThuocTinhController<T extends ThuocTinh> {
 
         public void setMoTa(String moTa) {
             this.moTa = moTa;
+        }
+
+        public String getMaMauSacHex() {
+            return maMauSacHex;
+        }
+
+        public void setMaMauSacHex(String maMauSacHex) {
+            this.maMauSacHex = maMauSacHex;
         }
     }
 
@@ -105,11 +118,20 @@ public abstract class ThuocTinhController<T extends ThuocTinh> {
 
     @PostMapping
     public ResponseEntity<T> create(@RequestBody ThuocTinhRequest req) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(req.ten(), req.moTa()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(createFromRequest(req));
     }
 
     @PutMapping("/{id}")
     public T update(@PathVariable Integer id, @RequestBody ThuocTinhRequest req) {
+        return updateFromRequest(id, req);
+    }
+
+    /** Cho phép từng loại thuộc tính mở rộng payload mà không thay đổi endpoint chung. */
+    protected T createFromRequest(ThuocTinhRequest req) {
+        return service.create(req.ten(), req.moTa());
+    }
+
+    protected T updateFromRequest(Integer id, ThuocTinhRequest req) {
         return service.update(id, req.ten(), req.moTa());
     }
 

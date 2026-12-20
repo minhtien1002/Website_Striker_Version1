@@ -2,7 +2,7 @@
   <div class="ui-page">
     <div class="ui-header">
       <div>
-        <h1 class="ui-title">{{ isEdit ? `Sửa ${config.label}` : `Thêm ${config.label}` }}</h1>
+        <h1 class="ui-title">{{ isEdit ? 'Sửa' : 'Thêm' }} <em>{{ config.label }}</em></h1>
         <p class="ui-sub" v-if="isEdit && original">Mã: {{ original.ma }} · Trạng thái: {{ original.hoatDong ? 'Hoạt động' : 'Ngừng hoạt động' }}</p>
       </div>
       <button class="ui-btn" @click="goBack">
@@ -17,6 +17,40 @@
                :placeholder="`Nhập tên ${config.label}`" @input="onNameInput" />
         <span v-if="errors.ten" class="ui-error">{{ errors.ten }}</span>
         <span v-else class="ui-hint">Không được trùng tên đã có (không phân biệt chữ hoa, chữ thường; VD "{{ config.example }}"). Tối đa {{ maxLength }} ký tự.</span>
+      </div>
+
+      <div v-if="config.hexField" class="ui-field" style="margin-bottom:14px">
+        <label>Mã màu HEX <span class="req">*</span></label>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <input
+            type="color"
+            :value="pickerHex"
+            aria-label="Chọn màu bằng bảng màu"
+            title="Mở bảng chọn màu"
+            style="width:54px;height:42px;padding:4px;border:1px solid #dedbd8;border-radius:8px;background:#fff;cursor:pointer"
+            @input="form.maMauSacHex = $event.target.value.toUpperCase()"
+          />
+          <input
+            v-model="form.maMauSacHex"
+            class="ui-input"
+            :class="{ invalid: errors.maMauSacHex }"
+            type="text"
+            inputmode="text"
+            autocomplete="off"
+            maxlength="7"
+            placeholder="#CF2E2E"
+            aria-label="Mã màu HEX"
+            style="max-width:180px;text-transform:uppercase"
+            @input="onHexInput"
+          />
+          <span
+            aria-hidden="true"
+            style="width:30px;height:30px;border:1px solid #cfcac5;border-radius:50%"
+            :style="{ backgroundColor: isValidHex(form.maMauSacHex) ? form.maMauSacHex : '#ffffff' }"
+          ></span>
+        </div>
+        <span v-if="errors.maMauSacHex" class="ui-error">{{ errors.maMauSacHex }}</span>
+        <span v-else class="ui-hint">Chọn trên bảng màu hoặc nhập chính xác dạng #RRGGBB. Mã này sẽ quyết định màu hiển thị cho khách hàng.</span>
       </div>
 
       <div class="ui-field" style="margin-bottom:18px">
@@ -53,10 +87,12 @@ const { confirm } = useConfirm()
 
 const isEdit = computed(() => !!route.params.id)
 const maxLength = config.maxLength || 100
-const form = reactive({ ten: '', moTa: '' })
-const errors = reactive({ ten: '', moTa: '' })
+const form = reactive({ ten: '', moTa: '', maMauSacHex: '' })
+const errors = reactive({ ten: '', moTa: '', maMauSacHex: '' })
 const original = ref(null)
 const saving = ref(false)
+const isValidHex = value => /^#[\da-f]{6}$/i.test(String(value || '').trim())
+const pickerHex = computed(() => isValidHex(form.maMauSacHex) ? form.maMauSacHex : '#FFFFFF')
 
 const chuanHoa = (s) => (s || '').trim().replace(/\s+/g, ' ')
 let checkTimer = null
@@ -89,24 +125,36 @@ const onNameInput = () => {
   checkTimer = setTimeout(checkTrung, 400)
 }
 
+const onHexInput = () => {
+  form.maMauSacHex = String(form.maMauSacHex || '').toUpperCase()
+  errors.maMauSacHex = ''
+}
+
 const save = async () => {
   validateTen()
   errors.moTa = (form.moTa || '').length > 500 ? 'Chú thích tối đa 500 ký tự' : ''
-  if (errors.ten || errors.moTa) return
+  errors.maMauSacHex = config.hexField && !isValidHex(form.maMauSacHex)
+    ? 'Vui lòng nhập mã màu HEX dạng #RRGGBB, ví dụ #CF2E2E'
+    : ''
+  if (errors.ten || errors.moTa || errors.maMauSacHex) return
   if (await checkTrung()) return
 
   const ten = chuanHoa(form.ten)
   const ok = await confirm({
     title: isEdit.value ? `Lưu thay đổi ${config.label}?` : `Thêm ${config.label} mới?`,
     message: isEdit.value ? 'Thông tin mới sẽ áp dụng cho mọi sản phẩm đang dùng.' : `${config.label[0].toUpperCase() + config.label.slice(1)} mới sẽ ở trạng thái Hoạt động.`,
-    details: [`Tên: ${ten}`, ...(form.moTa?.trim() ? [`Chú thích: ${form.moTa.trim()}`] : [])],
+    details: [`Tên: ${ten}`, ...(config.hexField ? [`Mã màu: ${form.maMauSacHex.toUpperCase()}`] : []), ...(form.moTa?.trim() ? [`Chú thích: ${form.moTa.trim()}`] : [])],
     confirmText: isEdit.value ? 'Lưu' : 'Thêm'
   })
   if (!ok) return
 
   saving.value = true
   try {
-    const payload = { ten, moTa: form.moTa?.trim() || null }
+    const payload = {
+      ten,
+      moTa: form.moTa?.trim() || null,
+      ...(config.hexField ? { [config.hexField]: form.maMauSacHex.trim().toUpperCase() } : {})
+    }
     if (isEdit.value) await config.api.update(route.params.id, payload)
     else await config.api.create(payload)
     toast.success(isEdit.value ? 'Đã lưu thay đổi' : `Đã thêm ${config.label} "${ten}"`)
@@ -128,6 +176,7 @@ onMounted(async () => {
     const { data } = await config.api.getById(route.params.id)
     form.ten = data[config.tenField] || ''
     form.moTa = data.moTa || ''
+    form.maMauSacHex = config.hexField ? (data[config.hexField] || '') : ''
     original.value = { ma: data[config.maField], hoatDong: !data.deleted }
   } catch (e) {
     toast.error(errorMessage(e, `Không tìm thấy ${config.label}`))

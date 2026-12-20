@@ -30,6 +30,10 @@ public interface HoaDonService {
 
     HoaDonDTOResponse updateHoaDonStatusWithNote(Integer id, Short trangThai, Integer idNhanVien, String ghiChu);
 
+    HoaDonDTOResponse updateHoaDonStatusWithShipping(Integer id, Short trangThai, Integer idNhanVien,
+                                                      String ghiChu, String donViVanChuyen, String maVanDon,
+                                                      String tenShipper, String sdtShipper);
+
     HoaDonDTOResponse getHoaDonByMa(String maHoaDon);
 
     // Sales counter specific methods
@@ -65,6 +69,9 @@ public interface HoaDonService {
 
     // Khách hàng yêu cầu hoàn hàng cho một đơn đã hoàn thành.
     HoaDonDTOResponse requestReturn(Integer id, Integer idKhachHangActor, String lyDo);
+
+    /** Khách xác nhận đã nhận kiện hàng; chỉ hợp lệ từ trạng thái Đang vận chuyển. */
+    HoaDonDTOResponse confirmDeliveryReceived(Integer id, Integer idKhachHangActor);
 
     // Admin xác nhận đã nhận hàng hoàn về kho -> cộng lại tồn kho.
     HoaDonDTOResponse confirmReturn(Integer id, Integer idNhanVien, String ghiChu);

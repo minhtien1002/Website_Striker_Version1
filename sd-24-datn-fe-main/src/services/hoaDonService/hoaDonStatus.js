@@ -36,8 +36,8 @@ export const STATUS_LABELS = {
 
 export const STATUS_FLOW = [1, 2, 3, 4, 5];
 
-/** Bước kế tiếp hợp lệ (khớp HoaDonStatus.NEXT): 1→2→3→4→5, giao lại 9→4. */
-const NEXT = { 1: 2, 2: 3, 3: 4, 4: 5, 9: 4 };
+/** Khách xác nhận nhận hàng mới đưa đơn 4→5; cửa hàng chỉ cập nhật luồng giao đến bước 4. */
+const NEXT = { 1: 2, 2: 3, 3: 4, 9: 4 };
 export const getNextStatus = (statusId) => NEXT[Number(statusId)] ?? null;
 
 /** Hàng đang ở ngoài kho - khớp HoaDonStatus.isStockDeducted. */
@@ -46,11 +46,9 @@ export const isStockDeducted = (statusId) => [2, 3, 4, 5, 7, 9].includes(Number(
 export const getStatusName = (statusId) => STATUS_LABELS[statusId] || 'Không xác định';
 
 // =========================================================================
-// NGHIỆP VỤ: Chỉ cho phép hủy đơn khi đơn đang ở trạng thái Chờ xác nhận (1) 
-// hoặc Đã xác nhận (2). 
-// Chặn hủy nếu đơn đã chuyển sang Chờ vận chuyển (3) hoặc Đang vận chuyển (4).
+// Chỉ hủy trước khi kiện hàng được bàn giao (1, 2, 3); sau trạng thái 4 phải đi qua giao thất bại/hoàn kho.
 // =========================================================================
-export const ADMIN_CANCELLABLE_FROM = new Set([1, 2]);
+export const ADMIN_CANCELLABLE_FROM = new Set([1, 2, 3]);
 export const CUSTOMER_CANCELLABLE_FROM = new Set([1, 2]); // Dành cho phía Client (nếu có dùng)
 
 export const RETURN_CONFIRMABLE_FROM = new Set([5, 7]);

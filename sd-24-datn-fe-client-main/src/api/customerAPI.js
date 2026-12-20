@@ -1,7 +1,16 @@
 import axios from 'axios'
+import { API_BASE_URL } from '../config/api.js'
 
-// Địa chỉ API Backend. Nếu dự án của bạn dùng Vite Proxy, hãy đổi thành '/api'
-const API_BASE_URL = 'http://localhost:8085/api'
+// Base URL lấy từ cấu hình dùng chung cho storefront.
+
+const clearExpiredCustomerSession = () => {
+  localStorage.removeItem('user_info')
+  localStorage.removeItem('is_logged_in')
+  localStorage.removeItem('remember_me')
+  localStorage.removeItem('token')
+  localStorage.removeItem('taiKhoanId')
+  window.dispatchEvent(new Event('auth-state-changed'))
+}
 
 // Create axios instance with authentication
 const createAuthenticatedAPI = () => {
@@ -17,12 +26,14 @@ const createAuthenticatedAPI = () => {
   api.interceptors.response.use(
     (response) => response,
     (error) => {
+      const requestUrl = error.config?.url || ''
+      if (error.response?.status === 401 && requestUrl.includes('/khach-hang-client/')) {
+        clearExpiredCustomerSession()
+      }
       const isAccountNotFound = error.response?.status === 404 &&
         error.response?.data?.message === 'Không tìm thấy tài khoản'
       if (isAccountNotFound) {
-        localStorage.removeItem('user_info')
-        localStorage.removeItem('is_logged_in')
-        localStorage.removeItem('remember_me')
+        clearExpiredCustomerSession()
         if (window.location.pathname.startsWith('/account')) {
           window.location.href = '/auth'
         }
@@ -40,16 +51,15 @@ const getTaiKhoanId = () => {
   if (userInfo) {
     try {
       const user = JSON.parse(userInfo)
-      return user.id
+      const accountId = Number(user?.id ?? user?.taiKhoanId)
+      if (Number.isInteger(accountId) && accountId > 0) return accountId
     } catch (error) {
       console.error('Error parsing user info:', error)
     }
   }
-  const taiKhoanId = localStorage.getItem('taiKhoanId')
-  if (taiKhoanId) {
-    return parseInt(taiKhoanId)
-  }
-  return 9 // Default fallback for testing
+  const storedAccountId = Number(localStorage.getItem('taiKhoanId'))
+  if (Number.isInteger(storedAccountId) && storedAccountId > 0) return storedAccountId
+  throw new Error('Không xác định được tài khoản đăng nhập; vui lòng đăng nhập lại')
 }
 
 // Helper function to set taiKhoanId for testing
@@ -58,6 +68,25 @@ const setTaiKhoanId = (id) => {
 }
 
 export const customerAPI = {
+  // Danh sách sản phẩm yêu thích gắn với phiên đăng nhập của khách hàng.
+  getFavorites: async () => {
+    const api = createAuthenticatedAPI()
+    const response = await api.get('/khach-hang-client/favorites')
+    return response.data
+  },
+
+  addFavorite: async (productId) => {
+    const api = createAuthenticatedAPI()
+    const response = await api.post(`/khach-hang-client/favorites/${productId}`)
+    return response.data
+  },
+
+  removeFavorite: async (productId) => {
+    const api = createAuthenticatedAPI()
+    const response = await api.delete(`/khach-hang-client/favorites/${productId}`)
+    return response.data
+  },
+
   // Get customer profile
   getProfile: async (taiKhoanId = null) => {
     const api = createAuthenticatedAPI()
@@ -65,6 +94,13 @@ export const customerAPI = {
     const response = await api.get('/khach-hang-client/profile', {
       params: { taiKhoanId: accountId }
     })
+    return response.data
+  },
+
+  // Update the authenticated customer's real profile record.
+  updateProfile: async (profileData) => {
+    const api = createAuthenticatedAPI()
+    const response = await api.put('/khach-hang-client/profile', profileData)
     return response.data
   },
 
@@ -79,22 +115,26 @@ export const customerAPI = {
   },
 
   // Get customer order history
-  getOrderHistory: async (page = 0, size = 10, taiKhoanId = null) => {
+  getOrderHistory: async (page = 0, size = 10) => {
     const api = createAuthenticatedAPI()
-    const accountId = taiKhoanId || getTaiKhoanId()
     const response = await api.get('/khach-hang-client/orders', {
-      params: { taiKhoanId: accountId, page, size }
+      params: { page, size }
     })
     return response.data
   },
 
   // Get customer order details
-  getOrderDetails: async (orderId, taiKhoanId = null) => {
+  getOrderDetails: async (orderCode) => {
     const api = createAuthenticatedAPI()
-    const accountId = taiKhoanId || getTaiKhoanId()
-    const response = await api.get(`/khach-hang-client/orders/${orderId}`, {
-      params: { taiKhoanId: accountId }
-    })
+    const response = await api.get(`/khach-hang-client/orders/${encodeURIComponent(orderCode)}`)
+    return response.data
+  },
+
+  cancelPendingOrder: async (orderCode, lyDo) => {
+    const api = createAuthenticatedAPI()
+    if (!localStorage.getItem('token')) throw new Error('Vui lòng đăng nhập lại để hủy đơn hàng')
+    const response = await api.post(`/khach-hang-client/orders/${encodeURIComponent(orderCode)}/huy`,
+      { lyDo })
     return response.data
   },
 
@@ -161,44 +201,75 @@ export const customerAPI = {
   },
 
   // =========================================================================
-  // API YÊU CẦU TRẢ HÀNG (ĐÃ CẬP NHẬT BẮT LỖI CHUẨN XÁC)
+  // API YÊU CẦU TRẢ HÀNG DÀNH RIÊNG CHO KHÁCH HÀNG ĐĂNG NHẬP
   // =========================================================================
   /**
    * Gửi yêu cầu trả hàng (Hoàn hàng)
-   * Endpoint chuẩn: PUT /api/hoa-don/{orderId}/yeu-cau-hoan-hang?idKhachHangActor=...&lyDo=...
+   * Endpoint xác thực phiên khách hàng và quyền sở hữu đơn bằng mã đơn.
    */
-  requestReturnOrder: async (orderId, customerId, lyDo) => {
+  requestReturnOrder: async (orderCode, lyDo) => {
     const api = createAuthenticatedAPI()
-    const actorId = customerId || getTaiKhoanId()
+    const response = await api.post(
+      `/khach-hang-client/orders/${encodeURIComponent(orderCode)}/yeu-cau-hoan-hang`,
+      { lyDo }
+    )
+    return response.data
+  },
 
-    try {
-      // Gửi request với method PUT. 
-      // Tham số thứ 2 là body (null vì không có body). 
-      // Tham số thứ 3 là config (chứa params).
-      const response = await api.put(`/hoa-don/${orderId}/yeu-cau-hoan-hang`, null, {
-        params: {
-          idKhachHangActor: actorId,
-          lyDo: lyDo
-        }
-      })
-      return response.data
-      
-    } catch (error) {
-      // 1. Bắt lỗi 500 (Backend crash, NullPointerException, DataIntegrity...)
-      if (error.response && error.response.status === 500) {
-        // Backend đã được sửa để luôn trả về data.message, nhưng nếu có lỗi khác vẫn bắt được
-        const backendMsg = error.response.data?.message;
-        throw new Error(backendMsg || "Hệ thống đang gặp sự cố xử lý. Vui lòng thử lại sau ít phút!");
-      }
-      
-      // 2. Bắt lỗi 400 (Lỗi logic nghiệp vụ: Đơn chưa giao, lý do rỗng...)
-      if (error.response && error.response.data && error.response.data.message) {
-        throw new Error(error.response.data.message);
-      }
-      
-      // 3. Lỗi mất kết nối mạng hoặc lỗi không xác định khác
-      throw new Error("Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại đường truyền mạng!");
-    }
+  // Partial return/exchange workflow. These endpoints always use the real backend
+  // and are scoped to the authenticated customer session.
+  getReturnOptions: async (orderCode) => {
+    const api = createAuthenticatedAPI()
+    const response = await api.get(`/khach-hang-client/orders/${encodeURIComponent(orderCode)}/return-options`)
+    return response.data?.data ?? response.data
+  },
+
+  getReturnRequests: async (orderCode) => {
+    const api = createAuthenticatedAPI()
+    const response = await api.get(`/khach-hang-client/orders/${encodeURIComponent(orderCode)}/return-requests`)
+    return response.data?.data ?? response.data
+  },
+
+  getCustomerReturnRequests: async () => {
+    const api = createAuthenticatedAPI()
+    const response = await api.get('/khach-hang-client/return-requests')
+    return response.data?.data ?? response.data
+  },
+
+  uploadReturnProof: async (files) => {
+    const api = createAuthenticatedAPI()
+    const form = new FormData()
+    files.forEach(file => form.append('files', file))
+    const response = await api.post('/khach-hang-client/return-proof', form, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+    return response.data?.data ?? response.data
+  },
+
+  createPartialReturnRequest: async (orderCode, request) => {
+    const api = createAuthenticatedAPI()
+    const response = await api.post(`/khach-hang-client/orders/${encodeURIComponent(orderCode)}/return-requests`, request)
+    return response.data?.data ?? response.data
+  },
+
+  cancelPartialReturnRequest: async (ticketId) => {
+    const api = createAuthenticatedAPI()
+    const response = await api.post(`/khach-hang-client/return-requests/${ticketId}/cancel`)
+    return response.data?.data ?? response.data
+  },
+
+  supplementPartialReturnRequest: async (orderCode, ticketId, request) => {
+    const api = createAuthenticatedAPI()
+    const response = await api.post(`/khach-hang-client/orders/${encodeURIComponent(orderCode)}/return-requests/${ticketId}/supplement`, request)
+    return response.data?.data ?? response.data
+  },
+
+  confirmOrderReceived: async (orderCode) => {
+    const api = createAuthenticatedAPI()
+    const response = await api.post(
+      `/khach-hang-client/orders/${encodeURIComponent(orderCode)}/xac-nhan-da-nhan`
+    )
+    return response.data
   },
 
   // =========================================================================

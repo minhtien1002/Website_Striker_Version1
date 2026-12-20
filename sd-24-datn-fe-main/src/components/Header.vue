@@ -154,7 +154,7 @@ onBeforeUnmount(() => {
   background: rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
-  border-bottom: 1px solid rgba(255, 59, 24, 0.1);
+  border-bottom: 1px solid rgba(168, 55, 42, 0.1);
   box-shadow:
     0 8px 32px rgba(0, 0, 0, 0.08),
     0 1px 0 rgba(255, 255, 255, 0.5) inset;
@@ -169,9 +169,9 @@ onBeforeUnmount(() => {
     right: 0;
     bottom: 0;
     background: linear-gradient(135deg,
-        rgba(255, 59, 24, 0.03) 0%,
-        rgba(255, 59, 24, 0.01) 50%,
-        rgba(255, 59, 24, 0.03) 100%);
+        rgba(168, 55, 42, 0.03) 0%,
+        rgba(168, 55, 42, 0.01) 50%,
+        rgba(168, 55, 42, 0.03) 100%);
     animation: gradientShift 8s ease-in-out infinite;
   }
 
@@ -212,7 +212,7 @@ onBeforeUnmount(() => {
       height: 48px;
       border: none;
       border-radius: 16px;
-      background: rgba(255, 59, 24, 0.08);
+      background: rgba(168, 55, 42, 0.08);
       cursor: pointer;
       transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
       overflow: hidden;
@@ -220,7 +220,7 @@ onBeforeUnmount(() => {
       .ripple-effect {
         position: absolute;
         border-radius: 50%;
-        background: rgba(255, 59, 24, 0.3);
+        background: rgba(168, 55, 42, 0.3);
         transform: scale(0);
         animation: ripple 0.6s linear;
         pointer-events: none;
@@ -234,11 +234,11 @@ onBeforeUnmount(() => {
       }
 
       &:hover {
-        background: rgba(255, 59, 24, 0.12);
+        background: rgba(168, 55, 42, 0.12);
         transform: translateY(-3px) scale(1.05);
         box-shadow:
-          0 12px 40px rgba(255, 59, 24, 0.15),
-          0 0 0 1px rgba(255, 59, 24, 0.1);
+          0 12px 40px rgba(168, 55, 42, 0.15),
+          0 0 0 1px rgba(168, 55, 42, 0.1);
       }
 
       &:active .ripple-effect {
@@ -256,7 +256,7 @@ onBeforeUnmount(() => {
           position: absolute;
           height: 2.5px;
           width: 100%;
-          background: #ff3b18;
+          background: #a8372a;
           border-radius: 3px;
           opacity: 1;
           left: 0;
@@ -309,7 +309,7 @@ onBeforeUnmount(() => {
       padding: 12px 20px;
       background: rgba(255, 255, 255, 0.6);
       border-radius: 16px;
-      border: 1px solid rgba(255, 59, 24, 0.1);
+      border: 1px solid rgba(168, 55, 42, 0.1);
       backdrop-filter: blur(12px);
       box-shadow:
         0 4px 16px rgba(0, 0, 0, 0.04),
@@ -323,7 +323,7 @@ onBeforeUnmount(() => {
         left: 0;
         right: 0;
         bottom: 0;
-        background: linear-gradient(135deg, rgba(255, 59, 24, 0.02), rgba(255, 59, 24, 0.05));
+        background: linear-gradient(135deg, rgba(168, 55, 42, 0.02), rgba(168, 55, 42, 0.05));
         opacity: 0;
         transition: opacity 0.3s ease;
       }
@@ -338,7 +338,7 @@ onBeforeUnmount(() => {
       }
 
       .datetime-icon {
-        color: #ff3b18;
+        color: #a8372a;
         display: flex;
         align-items: center;
         z-index: 1;
@@ -399,7 +399,7 @@ onBeforeUnmount(() => {
         border: none;
         border-radius: 16px;
         background: rgba(255, 255, 255, 0.7);
-        border: 1px solid rgba(255, 59, 24, 0.1);
+        border: 1px solid rgba(168, 55, 42, 0.1);
         cursor: pointer;
         transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
         overflow: hidden;
@@ -411,7 +411,7 @@ onBeforeUnmount(() => {
           left: 0;
           right: 0;
           bottom: 0;
-          background: linear-gradient(135deg, rgba(255, 59, 24, 0.1), rgba(255, 59, 24, 0.05));
+          background: linear-gradient(135deg, rgba(168, 55, 42, 0.1), rgba(168, 55, 42, 0.05));
           opacity: 0;
           transition: opacity 0.3s ease;
         }
@@ -421,7 +421,7 @@ onBeforeUnmount(() => {
           transform: translateY(-3px) scale(1.05);
           box-shadow:
             0 12px 32px rgba(0, 0, 0, 0.1),
-            0 0 0 1px rgba(255, 59, 24, 0.1);
+            0 0 0 1px rgba(168, 55, 42, 0.1);
 
           &::before {
             opacity: 1;
@@ -429,7 +429,7 @@ onBeforeUnmount(() => {
         }
 
         .btn-icon {
-          color: #64748b;
+          color: #78716c;
           display: flex;
           align-items: center;
           transition: all 0.3s ease;
@@ -454,27 +454,27 @@ onBeforeUnmount(() => {
 // Enhanced Dark theme styles
 .dark .elegant-header {
   background: rgba(15, 23, 42, 0.9);
-  border-bottom: 1px solid rgba(255, 59, 24, 0.2);
+  border-bottom: 1px solid rgba(168, 55, 42, 0.2);
   box-shadow:
     0 8px 32px rgba(0, 0, 0, 0.3),
     0 1px 0 rgba(255, 255, 255, 0.05) inset;
 
   .header-bg-gradient {
     background: linear-gradient(135deg,
-        rgba(255, 59, 24, 0.08) 0%,
-        rgba(255, 59, 24, 0.03) 50%,
-        rgba(255, 59, 24, 0.08) 100%);
+        rgba(168, 55, 42, 0.08) 0%,
+        rgba(168, 55, 42, 0.03) 50%,
+        rgba(168, 55, 42, 0.08) 100%);
   }
 
   .header-left {
     .sidebar-toggle-btn {
-      background: rgba(255, 59, 24, 0.15);
+      background: rgba(168, 55, 42, 0.15);
 
       &:hover {
-        background: rgba(255, 59, 24, 0.25);
+        background: rgba(168, 55, 42, 0.25);
         box-shadow:
-          0 12px 40px rgba(255, 59, 24, 0.3),
-          0 0 0 1px rgba(255, 59, 24, 0.2);
+          0 12px 40px rgba(168, 55, 42, 0.3),
+          0 0 0 1px rgba(168, 55, 42, 0.2);
       }
     }
   }
@@ -482,17 +482,17 @@ onBeforeUnmount(() => {
   .header-right {
     .datetime-display {
       background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 59, 24, 0.2);
+      border: 1px solid rgba(168, 55, 42, 0.2);
       box-shadow:
         0 4px 16px rgba(0, 0, 0, 0.2),
         0 0 0 1px rgba(255, 255, 255, 0.05) inset;
 
       .datetime-bg {
-        background: linear-gradient(135deg, rgba(255, 59, 24, 0.1), rgba(255, 59, 24, 0.15));
+        background: linear-gradient(135deg, rgba(168, 55, 42, 0.1), rgba(168, 55, 42, 0.15));
       }
 
       .datetime-content .datetime-text {
-        color: #e2e8f0;
+        color: #e7e5e4;
       }
 
       .datetime-icon {
@@ -503,21 +503,21 @@ onBeforeUnmount(() => {
 
     .action-btn {
       background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 59, 24, 0.2);
+      border: 1px solid rgba(168, 55, 42, 0.2);
 
       &::before {
-        background: linear-gradient(135deg, rgba(255, 59, 24, 0.2), rgba(255, 59, 24, 0.1));
+        background: linear-gradient(135deg, rgba(168, 55, 42, 0.2), rgba(168, 55, 42, 0.1));
       }
 
       &:hover {
         background: rgba(255, 255, 255, 0.12);
         box-shadow:
           0 12px 32px rgba(0, 0, 0, 0.2),
-          0 0 0 1px rgba(255, 59, 24, 0.2);
+          0 0 0 1px rgba(168, 55, 42, 0.2);
       }
 
       .btn-icon {
-        color: #94a3b8;
+        color: #a8a29e;
       }
 
       &.theme-toggle:hover .btn-icon {
@@ -589,5 +589,51 @@ onBeforeUnmount(() => {
       gap: 8px;
     }
   }
+}
+
+/* Figma's admin header is a restrained toolbar, not a floating/glass banner. */
+.elegant-header {
+  height: 64px;
+  background: #fff;
+  border-bottom: 1px solid #e9e4df;
+  box-shadow: none;
+  overflow: visible;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.elegant-header .header-bg-gradient { display: none; }
+.elegant-header .header-content { padding: 0 26px; }
+.elegant-header .sidebar-toggle-btn,
+.elegant-header .header-actions .action-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 6px;
+  background: #faf9f7;
+  border: 1px solid #e9e4df;
+  box-shadow: none;
+}
+.elegant-header .sidebar-toggle-btn:hover,
+.elegant-header .header-actions .action-btn:hover {
+  transform: none;
+  box-shadow: none;
+  background: #f2eeea;
+}
+.elegant-header .hamburger-menu span { background: #4c4641; }
+.elegant-header .datetime-display { padding: 8px 12px; border-radius: 6px; box-shadow: none; background: #faf9f7; border-color: #e9e4df; }
+.elegant-header .datetime-display:hover { transform: none; box-shadow: none; }
+.elegant-header .datetime-content .datetime-text { color: #514941; font-size: 12px; font-weight: 500; }
+.elegant-header .datetime-icon { color: #a8372a; }
+.elegant-header .header-right { gap: 10px; }
+.elegant-header .header-actions { gap: 8px; }
+.elegant-header .header-actions .action-btn::before { display: none; }
+.dark .elegant-header { background: #1f2937; border-bottom-color: #374151; }
+.dark .elegant-header .sidebar-toggle-btn,
+.dark .elegant-header .header-actions .action-btn,
+.dark .elegant-header .datetime-display { background: #273449; border-color: #374151; }
+.dark .elegant-header .datetime-content .datetime-text { color: #e5e7eb; }
+
+@media (max-width: 768px) {
+  .elegant-header { height: 58px; }
+  .elegant-header .header-content { padding: 0 16px; }
 }
 </style>
